@@ -21,7 +21,7 @@ export default class VerifyLessonMiddleware {
       return ctx.response.badRequest({ message: 'Lesson id is required' })
     }
 
-    const url = `${env.get('LESSONS_SERVICE_URL')}/api/v1/lessons/byId/${encodeURIComponent(lessonId)}`
+    const url = `${env.get('LESSON_SERVICE_URL')}/api/v1/lessons/byId/${encodeURIComponent(lessonId)}`
 
     let response: Response
     try {
