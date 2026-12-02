@@ -19,7 +19,7 @@ DB_HOST=postgres
 DB_PORT=5432
 DB_USER=postgres
 DB_PASSWORD=$(openssl rand -base64 32 | tr -dc '[:alnum:]' | head -c 32)
-DB_DATABASE=user_db
+DB_DATABASE=user_api
 AUTH_SERVICE_URL=http://auth-api:3333
 
 #Flag
@@ -46,7 +46,7 @@ DB_PORT=${DB_PORT}
 DB_USER=${DB_USER}
 DB_PASSWORD=${DB_PASSWORD}
 DB_DATABASE=${DB_DATABASE}
-AUTH_SERVICE_URL=http://auth-service:3333
+AUTH_SERVICE_URL=http://auth-api:3333
 LIMITER_STORE=memory
 DRIVE_DISK=fs
 eof
@@ -139,4 +139,3 @@ if [ "$HELP" = true ]; then
     exit 0
 fi
 check_env
-docker compose -f $DIRPATH/docker-compose.yml up -d --build --remove-orphans
