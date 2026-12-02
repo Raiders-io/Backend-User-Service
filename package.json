@@ -1,5 +1,5 @@
 {
-  "name": "Backend-User-Service",
+  "name": "Backend-user-api",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -69,6 +69,7 @@
     "@adonisjs/session": "^8.1.0",
     "@adonisjs/shield": "^9.0.0",
     "@japa/api-client": "^3.2.1",
+    "@julr/adonisjs-prometheus": "^2.1.0",
     "@tuyau/core": "^1.2.2",
     "@vinejs/vine": "^4.4.0",
     "@yosone/broker": "^1.1.9",
@@ -76,8 +77,7 @@
     "luxon": "^3.7.2",
     "pg": "^8.21.0",
     "reflect-metadata": "^0.2.2",
-    "sharp": "^0.35.3",
-    "sqlite3": "^6.0.1"
+    "sharp": "^0.35.3"
   },
   "hotHook": {
     "boundaries": [

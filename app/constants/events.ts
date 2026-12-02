@@ -2,7 +2,7 @@ import { publish as brokerPublish } from '@yosone/broker'
 import type { PublicUser } from './user_constants.ts'
 
 export const SERVICE: string = 'user'
-export const STREAM_NAME: string = `${SERVICE}.service`
+export const STREAM_NAME: string = `${SERVICE}.events`
 
 type EventMap = {
   'data.updated': { user: PublicUser }
@@ -16,7 +16,7 @@ class EventPublisher {
       payload: { ...payload, date: new Date() },
     }
 
-    brokerPublish(type, event)
+    brokerPublish(STREAM_NAME, event)
     return event
   }
 }

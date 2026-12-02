@@ -19,8 +19,8 @@ DB_HOST=postgres
 DB_PORT=5432
 DB_USER=postgres
 DB_PASSWORD=$(openssl rand -base64 32 | tr -dc '[:alnum:]' | head -c 32)
-DB_DATABASE=lesson_service
-AUTH_SERVICE_URL=http://auth-service:3333
+DB_DATABASE=user_db
+AUTH_SERVICE_URL=http://auth-api:3333
 
 #Flag
 NON_INTERACTIVE=false

@@ -21,7 +21,7 @@ export default class BrokerProvider {
    */
   async start() {
     Broker.init({
-      group: 'user-service',
+      group: 'user-api',
       consumer: 'user-consumer',
       redisUrl: process.env.REDIS_URL || 'redis://redis:6379',
       logLevel: 4,
@@ -63,17 +63,15 @@ export default class BrokerProvider {
    * The process has been started
    */
   async ready() {
-    consume('auth.event')
+    consume('auth.events')
       .on('auth.user.deleted', this.handleUserDeleted)
       .on('auth.user.created', async (event: ApiEvent<any>) => {
         const userId: string = event.payload.userId
         if (userId) await UserService.create(userId)
       })
       .start()
-    consume('lesson.event')
-      .on('lesson.started', this.handleLessonStarted)
-      .on('lesson.completed', this.handleLessonCompleted)
-      .start()
+    consume('lesson.events').on('lesson.started', this.handleLessonStarted).start()
+    consume('exam.events').on('exam.paper.submitted', this.handleLessonCompleted).start()
   }
 
   /**
