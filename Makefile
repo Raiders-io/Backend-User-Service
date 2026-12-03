@@ -29,7 +29,7 @@ env-force:
 
 up: network env
 	@printf '$(INFO)==> Starting services$(RESET)\n'
-	@$(COMPOSE) up -d --build --remove-orphans
+	@$(COMPOSE) up -d --remove-orphans
 
 run: up
 
