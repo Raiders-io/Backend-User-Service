@@ -18,6 +18,9 @@ services:
       - DB_PASSWORD=${DB_PASSWORD:?}
       - DB_DATABASE=${DB_DATABASE:?}
       - AUTH_SERVICE_URL=${AUTH_SERVICE_URL:?}
+      - DRIVE_DISK=${DRIVE_DISK:?}
+      - LIMITER_STORE=${LIMITER_STORE:?}
+
     depends_on:
       postgres:
         condition: service_healthy
@@ -25,6 +28,7 @@ services:
       - "3333:3333"
     networks:
       - api-network
+      - monitoring-network
       - user-backend
     restart: always
 
@@ -53,6 +57,8 @@ networks:
     driver: bridge
     internal: true
   api-network:
+    external: true
+  monitoring-network:
     external: true
 
 volumes:

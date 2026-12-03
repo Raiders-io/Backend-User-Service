@@ -1,8 +1,8 @@
 # Variables
 COMPOSE_FILE = ./docker-compose.yml
 COMPOSE      = docker compose -f $(COMPOSE_FILE)
-NETWORK      = api-network
 IMAGE        = user-api:local
+SCRIPT = ./start.sh
 
 # Colors for status lines (bold cyan / reset)
 INFO  = \033[1;36m
@@ -15,26 +15,31 @@ build: env
 	@$(COMPOSE) build
 
 network:
-	@printf '$(INFO)==> Ensuring network $(NETWORK)$(RESET)\n'
-	@docker network create --internal $(NETWORK) 2>/dev/null || true
+	@printf '$(INFO)==> Generating networks $(RESET)\n'
+	@docker network inspect api-network >/dev/null 2>&1 || docker network create --internal api-network
+	@docker network inspect monitoring-network >/dev/null 2>&1 || docker network create --internal monitoring-network
 
 env:
-	@printf '$(INFO)==> Generating .env and starting stack (start.sh)$(RESET)\n'
-	@./start.sh -i
+	@printf '$(INFO)==> Generating .env with $(SCRIPT)$(RESET)\n'
+	@$(SCRIPT) -i --env-only
 
-run: network env
+env-force:
+	@printf '$(INFO)==> Force generating .env with $(SCRIPT)$(RESET)\n'
+	@$(SCRIPT) -i -f --env-only
+
+up: network env
 	@printf '$(INFO)==> Starting services$(RESET)\n'
-	@$(COMPOSE) up -d
+	@$(COMPOSE) up -d --remove-orphans
+
+run: up
 
 down:
-	@printf '$(INFO)==> Stopping containers and removing network$(RESET)\n'
+	@printf '$(INFO)==> Stopping containers$(RESET)\n'
 	@$(COMPOSE) down --remove-orphans
-	@docker network rm $(NETWORK) 2>/dev/null || true
 
 down-v:
-	@printf '$(INFO)==> Stopping containers, removing volumes and network$(RESET)\n'
+	@printf '$(INFO)==> Stopping containers and removing volumes$(RESET)\n'
 	@$(COMPOSE) down -v --remove-orphans
-	@docker network rm $(NETWORK) 2>/dev/null || true
 
 clean: down
 	@printf '$(INFO)==> Removing image $(IMAGE)$(RESET)\n'
@@ -54,4 +59,4 @@ list:
 	@printf '$(INFO)==> Project containers$(RESET)\n'
 	@$(COMPOSE) ps -a
 
-.PHONY: build network env run all down down-v clean clean-all clean-i list
+.PHONY: build network env run all up down down-v clean clean-all clean-i list stop
