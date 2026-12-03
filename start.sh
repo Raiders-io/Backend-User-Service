@@ -25,6 +25,7 @@ AUTH_SERVICE_URL=http://auth-api:3333
 #Flag
 NON_INTERACTIVE=false
 FORCE_REGENERATE=false
+ENV_ONLY=false
 HELP=false
 
 # Message broker (Redis)
@@ -111,6 +112,7 @@ check_flags() {
         case $1 in
             --non-interactive) NON_INTERACTIVE=true ;;
             --force) FORCE_REGENERATE=true ;;
+            --env-only) ENV_ONLY=true ;;
             --help) HELP=true ;;
             -[a-zA-Z]*) 
             local flags=${1#-}
@@ -136,7 +138,12 @@ if [ "$HELP" = true ]; then
     echo "Options:"
     echo "  -i, --non-interactive    Run the script in non-interactive mode (use default values)"
     echo "  -f, --force              Force regeneration of the .env file"
+    echo "      --env-only           Generate the .env file without starting services"
     echo "  -h, --help               Show this help message"
     exit 0
 fi
+
 check_env
+if [ "$ENV_ONLY" = false ]; then
+    docker compose -f "$DIRPATH/docker-compose.yml" up -d --build --remove-orphans
+fi

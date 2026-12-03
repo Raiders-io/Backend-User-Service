@@ -25,6 +25,7 @@ services:
       - "3333:3333"
     networks:
       - api-network
+      - monitoring-network
       - user-backend
     restart: always
 
@@ -53,6 +54,8 @@ networks:
     driver: bridge
     internal: true
   api-network:
+    external: true
+  monitoring-network:
     external: true
 
 volumes:
