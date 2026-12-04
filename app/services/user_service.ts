@@ -148,7 +148,8 @@ export class UserService {
       const key = `avatars/${userId}-${Date.now()}.webp`
       await drive.use().put(key, buffer)
       return key
-    } catch {
+    } catch (e) {
+      console.log(e)
       throw new AssetUploadFailedException()
     }
   }

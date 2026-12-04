@@ -25,11 +25,13 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "3333:3333"
+      - '3333:3333'
     networks:
       - api-network
       - monitoring-network
       - user-backend
+    volumes:
+      - user-storage:/app/storage:rw
     restart: always
 
   postgres:
@@ -46,7 +48,7 @@ services:
     volumes:
       - user-db-data:/var/lib/postgresql/18/docker
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_DATABASE}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER} -d ${DB_DATABASE}']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -63,3 +65,4 @@ networks:
 
 volumes:
   user-db-data:
+  user-storage:

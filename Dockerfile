@@ -15,18 +15,16 @@ RUN npm ci
 FROM deps AS dev
 ENV NODE_ENV=development
 
-COPY ./setup.sh /
-RUN chmod +x /setup.sh
-
 COPY . .
-
-ENTRYPOINT ["/setup.sh"]
+RUN apk add busybox
 CMD ["npm", "run", "dev"]
 
 # ----------------------------
 # Stage : Build the application
 # ----------------------------
 FROM deps AS build
+
+RUN mkdir -p /app/storage/avatars /app/storage/backgrounds
 
 COPY . .
 RUN node ace build
@@ -42,6 +40,7 @@ ENV NODE_ENV=production
 
 COPY --from=build /app/build ./
 COPY --from=build /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/storage ./storage
 COPY entrypoint.mjs ./
 
 ENTRYPOINT ["node", "entrypoint.mjs"]

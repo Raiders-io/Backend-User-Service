@@ -21,9 +21,9 @@ const server = spawn(process.execPath, ['bin/server.js'], { stdio: 'inherit' })
 
 server.on('exit', (code, signal) => {
   if (signal) {
-	process.kill(process.pid, signal)
+    process.kill(process.pid, signal)
   } else {
-	process.exit(code ?? 0)
+    process.exit(code ?? 0)
   }
 })
 
