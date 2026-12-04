@@ -12,5 +12,5 @@
 import limiter from '@adonisjs/limiter/services/main'
 
 export const searchThrottle = limiter.define('search', () => {
-  return limiter.allowRequests(20).every('1 minute')
+  return limiter.allowRequests(100).every('1 minute')
 })

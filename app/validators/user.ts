@@ -22,7 +22,7 @@ export const updateUserValidator = vine.withMetaData<{ userId: string }>().creat
 })
 
 export const searchUsersValidator = vine.create({
-  q: username().minLength(2),
+  q: vine.string().alphaNumeric({ allowUnderscores: true }).toLowerCase().trim(),
   page: vine.number().min(1).optional(),
   limit: vine.number().min(1).max(DEFAULT_PAGINATION.MAX_LIMIT).optional(),
 })
