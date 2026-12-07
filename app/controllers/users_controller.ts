@@ -101,15 +101,9 @@ export default class UsersController {
   }
 
   async search({ request }: HttpContext) {
-    const raw = request.qs()
-
-    if (raw.query === '') {
-      request.updateQs({ ...raw, query: undefined })
-    }
-
-    if (raw.sortBy === '') {
-      request.updateQs({ ...raw, sortBy: SortType.TITLE })
-    }
+    const data = Object.fromEntries(
+      Object.entries(request.qs()).filter(([, value]) => value !== '')
+    )
 
     const {
       query,
@@ -117,7 +111,7 @@ export default class UsersController {
       limit = DEFAULT_PAGINATION.DEFAULT_LIMIT,
       sortBy = SortType.TITLE,
       direction = SortOrder.ASC,
-    } = await request.validateUsing(searchUsersValidator)
+    } = await request.validateUsing(searchUsersValidator, { data })
 
     return UserService.searchByUsername(query, page, limit, sortBy, direction)
   }

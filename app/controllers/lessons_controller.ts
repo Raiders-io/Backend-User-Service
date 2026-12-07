@@ -18,8 +18,12 @@ export default class LessonsController {
   }
 
   async subscribe(ctx: HttpContext) {
-    const { params } = ctx
+    const { params, response, lesson } = ctx
     const userId = getUserId(ctx)
+
+    if (lesson!.authorId === userId) {
+      return response.forbidden({ message: "Can't subscribe to your own lesson" })
+    }
 
     return LessonService.startLesson(userId, params.lessonId)
   }

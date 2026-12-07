@@ -1,4 +1,4 @@
-import { publish as brokerPublish } from '@yosone/broker'
+import { type ApiEvent, publish as brokerPublish } from '@yosone/broker'
 import type { PublicUser } from './user_constants.ts'
 
 export const SERVICE: string = 'user'
@@ -19,6 +19,18 @@ class EventPublisher {
     brokerPublish(STREAM_NAME, event)
     return event
   }
+}
+
+export interface ExamPaperSubmittedEvent {
+  examPaperId: string
+  examId: string
+  examTitle: string
+  lessonRelatedId: string | null
+  completedAt: string
+  studentId: string
+  scorePercent: number
+  earnedPoints: number
+  totalPoints: number
 }
 
 export default new EventPublisher()

@@ -8,6 +8,8 @@ export default class extends BaseSchema {
       table.increments('id').primary()
       table.uuid('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE')
       table.uuid('lesson_id').notNullable()
+      table.uuid('exam_id').notNullable()
+      table.float('score_percent').notNullable()
 
       table.timestamp('completed_at').notNullable()
     })

@@ -1,3 +1,4 @@
+import { ExamPaperSubmittedEvent } from '#constants/events'
 import LessonService from '#services/lesson_service'
 import UserService from '#services/user_service'
 import type { ApplicationService } from '@adonisjs/core/types'
@@ -53,10 +54,9 @@ export default class BrokerProvider {
     await LessonService.startLesson(userId, lessonId)
   }
 
-  async handleLessonCompleted(event: ApiEvent<any>) {
-    const { userId, lessonId } = event.payload
-    if (!userId || !lessonId) return
-    await LessonService.completeLesson(userId, lessonId)
+  async handleLessonCompleted(event: ExamPaperSubmittedEvent) {
+    if (!event.studentId || !event.lessonRelatedId) return
+    await LessonService.completeLesson(event.studentId, event.lessonRelatedId, event.examId, event.scorePercent)
   }
 
   /**

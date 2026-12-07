@@ -92,7 +92,7 @@ export class UserService {
     if (avatar) {
       const old = user.avatarUrl
       user.avatarUrl = await this.uploadAvatar(user.id, avatar)
-      user.avatarUpdatedAt = DateTime.now()
+      user.avatarUpdatedAt = DateTime.utc()
       if (old)
         await drive
           .use()
@@ -103,7 +103,7 @@ export class UserService {
     if (background) {
       const old = user.backgroundUrl
       user.backgroundUrl = await this.uploadBackground(user.id, background)
-      user.backgroundUpdatedAt = DateTime.now()
+      user.backgroundUpdatedAt = DateTime.utc()
       if (old)
         await drive
           .use()
