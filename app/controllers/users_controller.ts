@@ -1,4 +1,4 @@
-import { DEFAULT_PAGINATION } from '#constants/global_constants'
+import { DEFAULT_PAGINATION, SortOrder, SortType } from '#constants/global_constants'
 import { USER_CONSTRAINTS } from '#constants/user_constants'
 import UserAssetNotFoundException from '#exceptions/assets_exception'
 import UserNotFoundException from '#exceptions/user_not_found_exception'
@@ -66,7 +66,6 @@ export default class UsersController {
     }
 
     const path = user.avatarUrl
-    console.log(path)
     const disk = drive.use()
 
     if (!path || !(await disk.exists(path))) {
@@ -101,14 +100,25 @@ export default class UsersController {
     return response.stream(stream)
   }
 
-  async search(ctx: HttpContext) {
-    const { request } = ctx
+  async search({ request }: HttpContext) {
+    const raw = request.qs()
+
+    if (raw.query === '') {
+      request.updateQs({ ...raw, query: undefined })
+    }
+
+    if (raw.sortBy === '') {
+      request.updateQs({ ...raw, sortBy: SortType.TITLE })
+    }
+
     const {
-      q,
+      query,
       page = DEFAULT_PAGINATION.DEFAULT_PAGE,
       limit = DEFAULT_PAGINATION.DEFAULT_LIMIT,
+      sortBy = SortType.TITLE,
+      direction = SortOrder.ASC,
     } = await request.validateUsing(searchUsersValidator)
 
-    return UserService.searchByUsername(q, page, limit)
+    return UserService.searchByUsername(query, page, limit, sortBy, direction)
   }
 }

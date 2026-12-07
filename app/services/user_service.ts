@@ -9,7 +9,7 @@ import { generateUniqueTemporaryUsername } from '#services/utils_service'
 import eventPublisher from '#constants/events'
 import type { updateUserValidator } from '#validators/user'
 import type { Infer } from '@vinejs/vine/types'
-import type { Me, PublicUser } from '#constants/user_constants'
+import { USER_SORT_COLUMNS, type Me, type PublicUser } from '#constants/user_constants'
 import {
   AvatarMetadataUnreadableException,
   AvatarResolutionTooHighException,
@@ -20,6 +20,7 @@ import {
   BackgroundResolutionTooLowException,
 } from '#exceptions/assets_exception'
 import { DateTime } from 'luxon'
+import type { SortType, SortOrder } from '#constants/global_constants'
 
 type UpdateUserPayload = Infer<typeof updateUserValidator>
 type AvatarFile = NonNullable<UpdateUserPayload['avatar']>
@@ -31,8 +32,12 @@ export class UserService {
   }
 
   async create(id: string) {
+    const existing = await this.queryById(id)
+    if (existing) return existing
+
     const username = await generateUniqueTemporaryUsername(id)
     await User.create({ id, username })
+
     return this.queryById(id) as Promise<User>
   }
 
@@ -50,10 +55,24 @@ export class UserService {
     return user ? this.toPublic(user) : null
   }
 
-  async searchByUsername(search: string, page: number, limit: number) {
-    const result = await this.query()
-      .whereILike('users.username', `${search}%`)
-      .orderBy('users.username', 'asc')
+  async searchByUsername(
+    search: string | null | undefined,
+    page: number,
+    limit: number,
+    sortBy: SortType,
+    direction: SortOrder
+  ) {
+    const query = this.query()
+
+    if (search) {
+      const escaped = search.replace(/_/g, '\\_')
+      query.whereILike('users.username', `${escaped}%`)
+    }
+
+    const result = await query
+      .orderBy(USER_SORT_COLUMNS[sortBy], direction)
+      .orderBy('users.id', 'asc')
+      .debug(true)
       .paginate(page, limit)
 
     return {
@@ -149,7 +168,6 @@ export class UserService {
       await drive.use().put(key, buffer)
       return key
     } catch (e) {
-      console.log(e)
       throw new AssetUploadFailedException()
     }
   }

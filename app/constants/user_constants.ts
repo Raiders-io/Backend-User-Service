@@ -1,4 +1,5 @@
 import type User from '#models/user'
+import { SortType } from '#constants/global_constants'
 
 export const USER_CONSTRAINTS = {
   USERNAME_MAX_LENGTH: 20,
@@ -37,3 +38,9 @@ export type PublicUser = Pick<
 }
 
 export type Me = PublicUser & Pick<User, 'lastActivityDate'>
+
+export const USER_SORT_COLUMNS: Record<SortType, string> = {
+  [SortType.TITLE]: 'users.username',
+  [SortType.CREATION_DATE]: 'users.created_at',
+  [SortType.LAST_UPDATED]: 'users.created_at',
+}
