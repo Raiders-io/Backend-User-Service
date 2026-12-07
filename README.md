@@ -1,5 +1,11 @@
 # User Service
 
+## Context
+
+_This project has been created as part of the 42 curriculum by vdurand._
+
+## Introduction
+
 _A microservice for the 42 ft_transcendence platform that owns user profiles, avatars and banners,
 friendships, and per-user lesson progress._
 
