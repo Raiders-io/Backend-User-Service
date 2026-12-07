@@ -36,11 +36,11 @@ Other services provide cross-cutting concerns:
 
 | Document | What it covers |
 |----------|----------------|
-| [`database.md`](database.md) | Mermaid ER diagram and field dictionary for every table. |
-| [`api.md`](api.md) | REST API reference: routes, request and response shapes, auth rules, errors. |
-| [`events.md`](events.md) | Event catalog and Redis broker stream contract. |
-| [`integrations.md`](integrations.md) | External service contracts (Auth, Lesson, Redis, filesystem assets). |
-| [`configuration.md`](configuration.md) | Environment variables, Docker setup, Makefile, `start.sh`, runbook. |
+| [`database.md`](docs/database.md) | Mermaid ER diagram and field dictionary for every table. |
+| [`api.md`](docs/api.md) | REST API reference: routes, request and response shapes, auth rules, errors. |
+| [`events.md`](docs/events.md) | Event catalog and Redis broker stream contract. |
+| [`integrations.md`](docs/integrations.md) | External service contracts (Auth, Lesson, Redis, filesystem assets). |
+| [`configuration.md`](docs/configuration.md) | Environment variables, Docker setup, Makefile, `start.sh`, runbook. |
 
 ## Project structure
 
@@ -113,16 +113,16 @@ written to the local filesystem through `@adonisjs/drive`.
 The configuration in this repository does not match the code in several places. These are
 documented in each reference page rather than fixed here. The most important:
 
-- **`LESSON_SERVICE_URL` and `REDIS_URL` are not declared** in [`start/env.ts`](../start/env.ts) and
+- **`LESSON_SERVICE_URL` and `REDIS_URL` are not declared** in [`start/env.ts`](start/env.ts) and
   are not passed into the `user-api` container. Subscribe and unsubscribe return `503` in the container.
-  See [`configuration.md`](configuration.md#drift-and-notes).
+  See [`configuration.md`](docs/configuration.md#drift-and-notes).
 - **`.env.example` is stale.** It omits `LESSON_SERVICE_URL`, `REDIS_URL` and `DB_CONNECTION`.
 - **`lesson.started` payload mismatch.** The consumer expects `userId` and `lessonId`. The Lesson Service
-  documents a different payload. See [`events.md`](events.md#lessonstarted-stream-lessonevents).
+  documents a different payload. See [`events.md`](docs/events.md#lessonstarted-stream-lessonevents).
 - **`auth.user.created` is not idempotent.** A second event for an existing user fails on the primary key.
-  See [`events.md`](events.md#drift-and-notes).
+  See [`events.md`](docs/events.md#drift-and-notes).
 - **Auth Service outages look like invalid tokens.** Clients receive `401`. See
-  [`integrations.md`](integrations.md#auth-service).
+  [`integrations.md`](docs/integrations.md#auth-service).
 
 ## Notes on authorship
 
