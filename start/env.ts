@@ -34,6 +34,7 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   // Upstream services
   AUTH_SERVICE_URL: Env.schema.string({ format: 'url', tld: false }),
+  LESSON_SERVICE_URL: Env.schema.string({ format: 'url', tld: false }),
 
   /*
   |----------------------------------------------------------
