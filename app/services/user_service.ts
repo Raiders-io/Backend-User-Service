@@ -73,7 +73,6 @@ export class UserService {
     const result = await query
       .orderBy(USER_SORT_COLUMNS[sortBy], direction)
       .orderBy('users.id', 'asc')
-      .debug(true)
       .paginate(page, limit)
 
     return {
