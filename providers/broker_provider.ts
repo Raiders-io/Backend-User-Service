@@ -28,7 +28,7 @@ export default class BrokerProvider {
       group: 'user-api',
       consumer: 'user-consumer',
       redisUrl: process.env.REDIS_URL || 'redis://redis:6379',
-      logLevel: LOGLEVEL.INFO,
+      logLevel: LOGLEVEL.ERROR,
     })
   }
 

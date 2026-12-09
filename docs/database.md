@@ -8,10 +8,6 @@ The field dictionary below uses the actual database column names (`snake_case`).
 same columns as camelCase properties in `database/schema.ts` (e.g. `created_at` → `createdAt`,
 `user_id` → `userId`, `avatar_url` → `avatarUrl`).
 
-> **Note:** The connection is hard-coded to the `pg` client in
-> [`config/database.ts:9`](../config/database.ts). The `DB_CONNECTION` variable that appears in
-> `.env` is never read by the code. See [`configuration.md`](configuration.md).
-
 ## ER diagram
 
 ```mermaid
@@ -75,12 +71,12 @@ erDiagram
 
 Local profile record, one row per authenticated user. The row is created either when the Auth
 Service emits `auth.user.created` (see [`events.md`](events.md)) or lazily on the first profile read
-or write, via `UserService.findEnsuredById` ([`app/services/user_service.ts:45-47`](../app/services/user_service.ts)).
+or write, via `UserService.findEnsuredById` ([`app/services/user_service.ts`](../app/services/user_service.ts)).
 
 | Column | Type | Nullable | Default | Notes |
 |--------|------|----------|---------|-------|
 | `id` | `uuid` | No | — | Primary key; matches the Auth Service user ID. |
-| `username` | `string` | No | — | Unique. Generated as `user_<uuid-without-dashes>` on creation ([`app/services/utils_service.ts:36-39`](../app/services/utils_service.ts)), truncated to 20 characters. |
+| `username` | `string` | No | — | Unique. Generated as `user_<uuid-without-dashes>` on creation (`generateUniqueTemporaryUsername` in [`app/services/utils_service.ts`](../app/services/utils_service.ts)), truncated to 20 characters. |
 | `firstname` | `string` | Yes | — | Trimmed, max 30 characters at the validator level. |
 | `lastname` | `string` | Yes | — | Trimmed, max 30 characters at the validator level. |
 | `bio` | `text` | Yes | — | Trimmed, max 5000 characters at the validator level. |
@@ -90,9 +86,9 @@ or write, via `UserService.findEnsuredById` ([`app/services/user_service.ts:45-4
 | `background_url` | `string` | Yes | — | Storage key (e.g. `backgrounds/<id>-<timestamp>.webp`). Served through `GET /:id/background`. |
 | `avatar_updated_at` | `timestamp` | Yes | — | Set when an avatar is uploaded. Returned as `avatarUpdatedAt`. |
 | `background_updated_at` | `timestamp` | Yes | — | Set when a background is uploaded. Returned as `backgroundUpdatedAt`. |
-| `current_streak` | `integer` | No | `0` | Updated by `StreakService.recordActivity` on `exam.paper.submitted` ([`app/services/streak_service.ts:34-62`](../app/services/streak_service.ts)). Returned as `currentStreak`, dynamically computed as `0` if more than 1 UTC day has passed since `last_exam_date`. |
+| `current_streak` | `integer` | No | `0` | Updated by `StreakService.recordActivity` on the **first completion** of a lesson-linked exam by a non-author (see [`events.md`](events.md)). Returned as `currentStreak`, dynamically computed as `0` if more than 1 UTC day has passed since `last_exam_date`. |
 | `longest_streak` | `integer` | No | `0` | Highest `current_streak` reached; updated by `StreakService.recordActivity`. Returned as `longestStreak`. |
-| `last_exam_date` | `date` | Yes | — | UTC date of the user's most recent submitted exam; updated by `StreakService.recordActivity`. Returned as `lastExamDate` on `GET /me` and `PATCH /me` only. |
+| `last_exam_date` | `date` | Yes | — | UTC date of the user's most recent **first lesson completion**; updated by `StreakService.recordActivity`. Returned as `lastExamDate` on `GET /me` and `PATCH /me` only. |
 
 Migration: [`database/migrations/1782318841743_create_users_table.ts:7-23`](../database/migrations/1782318841743_create_users_table.ts)
 
@@ -116,7 +112,7 @@ Indexes and constraints:
 - Index on `(user_id, friend_id)` and a second index on `(friend_id, user_id)`.
 - Check constraint `friendships_no_self`: `user_id <> friend_id`.
 - **No unique constraint on the pair.** Duplicate-relationship prevention is done in application code
-  by `FriendshipService.findRelation` ([`app/services/friendship_service.ts:109-118`](../app/services/friendship_service.ts)).
+  by `FriendshipService.findRelation` ([`app/services/friendship_service.ts`](../app/services/friendship_service.ts)).
 
 Migration: [`database/migrations/1782319630438_create_friendships_table.ts:8-24`](../database/migrations/1782319630438_create_friendships_table.ts)
 
@@ -139,7 +135,7 @@ migration's `lesson_completed`), which is what Lucid infers for the `LessonCompl
 No unique constraint exists on `(user_id, lesson_id)`. `LessonService.completeLesson` uses
 `updateOrCreate` inside a transaction to avoid duplicates and update `exam_id`, `score_percent`,
 and `completed_at` on subsequent completions
-([`app/services/lesson_service.ts:27-47`](../app/services/lesson_service.ts)).
+([`app/services/lesson_service.ts`](../app/services/lesson_service.ts)).
 
 Migration: [`database/migrations/1782319976531_create_lesson_completed_table.ts:7-15`](../database/migrations/1782319976531_create_lesson_completed_table.ts)
 
@@ -186,19 +182,23 @@ Limiter configuration: [`config/limiter.ts:11-14`](../config/limiter.ts)
 
 `User` also exposes two computed values that are not stored columns: `lessonsCompletedCount` (a
 `withCount` on `lesson_completions`) and `friendsCount` (a sub-query counting `accepted` friendships in
-either direction) ([`app/services/user_service.ts:138-152`](../app/services/user_service.ts),
+either direction) (`UserService.query` in [`app/services/user_service.ts`](../app/services/user_service.ts),
 getters at [`app/models/user.ts:16-22`](../app/models/user.ts)).
 
 ## Deletion behaviour
 
 Deleting a `users` row cascades to `friendships`, `lesson_completeds`, and `lesson_ongoings`. The
 `auth.user.deleted` consumer calls `UserService.delete` and `LessonService.deleteAllLessonData`
-explicitly as well ([`providers/broker_provider.ts:35-52`](../providers/broker_provider.ts)).
+explicitly as well (`BrokerProvider.handleUserDeleted` in [`providers/broker_provider.ts`](../providers/broker_provider.ts)).
+
+Deleting a lesson in the Lesson Service (`lesson.lesson.deleted`) removes the matching rows from
+`lesson_completeds` and `lesson_ongoings` through `LessonService.deleteByLessonIds`, in a single
+transaction.
 
 ## Drift and notes
 
 - The `schema.ts` file is generated. Re-run `node ace migration:run` after any migration change
   rather than editing it by hand.
 - `lesson_completeds` and `lesson_ongoings` store `lesson_id` (and `exam_id` in `lesson_completeds`)
-  without foreign keys, so a deleted lesson or exam in another service does not remove rows here.
-  Cleanup for that case is not implemented in this service.
+  without foreign keys. Cleanup for **deleted lessons** is handled by the `lesson.lesson.deleted`
+  consumer. Cleanup when an **exam** (`exam_id`) is deleted in the Exam Service is not implemented.

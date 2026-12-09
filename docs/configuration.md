@@ -40,7 +40,7 @@ These are read at runtime (or present in `.env`) but **not declared** in `start/
 | Variable | Read by | Default | Source |
 |----------|---------|---------|--------|
 | `DB_CONNECTION` | Not read. The connection is hard-coded to `pg`. | — | [`config/database.ts:9`](../config/database.ts) |
-| `REDIS_URL` | Broker setup, via `process.env` | `redis://redis:6379` | [`providers/broker_provider.ts:30`](../providers/broker_provider.ts) |
+| `REDIS_URL` | Broker setup (`BrokerProvider.start`), via `process.env` | `redis://redis:6379` | [`providers/broker_provider.ts`](../providers/broker_provider.ts) |
 
 ### Present in `.env.example` and `start.sh` only
 
@@ -133,15 +133,21 @@ Not passed: `REDIS_URL`, `DB_CONNECTION`, `TZ`. See [Drift and notes](#drift-and
 
 Source: [`Dockerfile`](../Dockerfile).
 
-| Stage | Base | Purpose | Line |
-|-------|------|---------|------|
-| `base` | `node:24.16.0-alpine3.24` | Common base | [`Dockerfile:1`](../Dockerfile) |
-| `deps` | `base` | Install dependencies | [`Dockerfile:8`](../Dockerfile) |
-| `dev` | `deps` | Development server, `CMD ["npm", "run", "dev"]` | [`Dockerfile:15-20`](../Dockerfile) |
-| `build` | `deps` | Runs the AdonisJS build | [`Dockerfile:25`](../Dockerfile) |
-| `production` | `dhi.io/node:24-alpine` | Runtime image, `ENTRYPOINT ["node", "entrypoint.mjs"]` | [`Dockerfile:38-46`](../Dockerfile) |
+| Stage | Base | Purpose |
+|-------|------|---------|
+| `base` | `node:24.16.0-alpine3.24` | Common base |
+| `deps` | `base` | Install dependencies |
+| `dev` | `deps` | Development server, `CMD ["npm", "run", "dev"]` |
+| `build` | `deps` | Creates the storage folders, runs the AdonisJS build |
+| `production` | `dhi.io/node:24-alpine` | Runtime image, `ENTRYPOINT ["node", "entrypoint.mjs"]` |
 
 The compose file selects the `production` target ([`docker-compose.yml:5`](../docker-compose.yml)).
+
+**Storage permissions.** The `build` stage pre-creates `/app/storage/avatars` and
+`/app/storage/backgrounds`, and the `production` stage copies `storage` with `--chown=node:node`. The
+`user-storage` named volume is mounted on `/app/storage` and inherits this ownership **on first creation**, so
+the non-root runtime user can create files (avatars and backgrounds) without a `mkdir` permission error.
+A volume created before this fix keeps its old ownership: see the [runbook](#runbook).
 
 ### Entrypoint
 
@@ -209,10 +215,10 @@ Source: [`config/prometheus.ts`](../config/prometheus.ts).
 
 | Setting | Value | Source |
 |---------|-------|--------|
-| Endpoint | `private/profile/metrics` | [`config/prometheus.ts:11`](../config/prometheus.ts) |
+| Endpoint | `private/profile/metrics` (route name `prometheus.metrics`) | [`config/prometheus.ts:11`](../config/prometheus.ts) |
 | Metric prefix | `profileApi_` | [`config/prometheus.ts:17`](../config/prometheus.ts) |
 | IP allow-list | Empty. Every client can reach the endpoint. | [`config/prometheus.ts:24`](../config/prometheus.ts) |
-| Collectors | System collector (`@julr/adonisjs-prometheus`) | [`config/prometheus.ts:5`](../config/prometheus.ts) |
+| Collectors | `httpCollector`, `mailCollector`, `lucidCollector`, `systemCollector` (`@julr/adonisjs-prometheus`) | [`config/prometheus.ts`](../config/prometheus.ts) |
 
 The `monitoring-network` is attached to `user-api` so a scraper on that network can reach the endpoint.
 
@@ -267,6 +273,7 @@ choose custom values.
 | Every `/me` request returns `401 Invalid token` | Auth Service unreachable or returns an unexpected body ([`integrations.md`](integrations.md#auth-service)) | Check `AUTH_SERVICE_URL` and that the Auth Service is on a shared network. |
 | Lesson subscribe or unsubscribe returns `503` | `LESSON_SERVICE_URL` misconfigured or the Lesson Service is down ([`integrations.md`](integrations.md#lesson-service)) | Check `LESSON_SERVICE_URL` in `.env` and confirm the Lesson Service is reachable on its network. |
 | Events not arriving or not published | Redis unreachable. The publisher retries 5 times and then drops the event. | Check `REDIS_URL` and the Redis container. See [`events.md`](events.md#failure-handling). |
+| Avatar or background upload fails (`E_ASSET_UPLOAD_FAILED`) or returns a permission error | A `user-storage` volume created before the ownership fix keeps its old owner | Recreate the volume (`make down-v`, this deletes data) or `chown` it to the `node` user. |
 | Avatar or background returns `404` after an update | Save failed after the old file was removed ([`api.md`](api.md#drift-and-notes)) | Re-upload the asset. |
 | Need to regenerate `.env` | Values changed or the file is corrupted | `make env-force` writes a new `.env`. Then run `make up`. Note that existing database volumes keep their original password. |
 
@@ -292,5 +299,5 @@ choose custom values.
   Compose declares both as `external: true`, so they must exist before `up`.
 - **Postgres port.** The host port is commented out with a `TODO` ([`docker-compose.yml:45-46`](../docker-compose.yml)).
   The database is reachable only on `user-backend`.
-- **Dev target not wired.** The Dockerfile defines a `dev` stage ([`Dockerfile:15-20`](../Dockerfile)), but the compose
+- **Dev target not wired.** The Dockerfile defines a `dev` stage, but the compose
   file builds only `production` ([`docker-compose.yml:5`](../docker-compose.yml)).

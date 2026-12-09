@@ -2,7 +2,8 @@
 
 HTTP API of the User Service. All routes are mounted under `/api/v1/profile`
 ([`start/routes.ts:14-85`](../start/routes.ts)). The paths in the headings below are relative to that
-base, so `GET /me` is `GET /api/v1/profile/me`.
+base, so `GET /me` is `GET /api/v1/profile/me`. Two routes registered by packages sit outside this
+base or are not in `routes.ts`: see [Package routes](#package-routes).
 
 - **Base URL (local):** `http://localhost:3333/api/v1/profile` (port from `docker-compose.yml`, see
   [`configuration.md`](configuration.md)).
@@ -42,15 +43,25 @@ base, so `GET /me` is `GET /api/v1/profile/me`.
 | `GET` | `/username/available` | Public | 100 / min | Check whether a username is free |
 
 Source: [`start/routes.ts:14-85`](../start/routes.ts). The `/me` group is wrapped with
-`middleware.auth()` at [`start/routes.ts:70`](../start/routes.ts). The `searchThrottle` limiter is
-attached at [`start/routes.ts:73`](../start/routes.ts) and [`start/routes.ts:79-80`](../start/routes.ts).
+`middleware.auth()`. The `searchThrottle` limiter is attached to `/search` and `/username/available`.
 
 The `:id`, `:friendId`, `:askingId` and `:lessonId` parameters are constrained to UUIDs in the router
-(`.where(..., uuid)`, e.g. [`start/routes.ts:38`](../start/routes.ts),
-[`start/routes.ts:49`](../start/routes.ts)).
+(`.where(..., uuid)`).
 
-A commented-out route, `GET /:id/friends`, exists at [`start/routes.ts:81`](../start/routes.ts) and is
-not active.
+A commented-out route, `GET /:id/friends`, exists in `start/routes.ts` and is not active.
+
+### Package routes
+
+These routes appear in the generated route registry (`.adonisjs/client/registry`) but are not declared in
+`start/routes.ts`. They are registered by the Drive and Prometheus packages.
+
+| Method | Path | Auth | Name | Purpose |
+|--------|------|------|------|---------|
+| `GET`, `HEAD` | `/api/v1/profile/assets/*` | Public | `drive.fs.serve` | Serves files from the `fs` disk (`serveFiles: true` in [`config/drive.ts`](../config/drive.ts)) |
+| `GET`, `HEAD` | `/private/profile/metrics` | None (empty IP allow-list) | `prometheus.metrics` | Prometheus metrics ([`config/prometheus.ts`](../config/prometheus.ts)) |
+
+The Drive route serves any storage key (for example `avatars/<userId>-<timestamp>.webp`) directly, without
+the cache headers set by `GET /:id/avatar`.
 
 ---
 
@@ -99,12 +110,17 @@ temporary username (see [`database.md`](database.md)).
 }
 ```
 
-The shape is `PublicUser` plus `lastExamDate` and `streakDoneToday` ([`app/constants/user_constants.ts:24-45`](../app/constants/user_constants.ts)).
+The shape is `PublicUser` plus `lastExamDate` and `streakDoneToday` ([`app/constants/user_constants.ts`](../app/constants/user_constants.ts)).
 `currentStreak` is computed dynamically by `StreakService.getCurrentStreak` (returns `0` if more than
-one UTC day has passed since `lastExamDate`), and `streakDoneToday` is `true` when an exam was
-submitted on the current UTC day ([`app/services/streak_service.ts:25-32`](../app/services/streak_service.ts)).
-Handler: [`app/controllers/users_controller.ts:12-16`](../app/controllers/users_controller.ts) →
-[`app/services/user_service.ts:85-87`](../app/services/user_service.ts).
+one UTC day has passed since `lastExamDate`), and `streakDoneToday` is `true` when a streak-counting
+completion happened on the current UTC day (`StreakService.isDoneToday`).
+
+The streak only advances on the **first completion** of a lesson-linked exam by a user who is not the
+lesson's author. Retaking a completed lesson, exams without a linked lesson, and an author's own exams do
+not change it (see [`events.md`](events.md), `exam.paper.submitted`).
+
+Handler: `UsersController.showMe` in [`app/controllers/users_controller.ts`](../app/controllers/users_controller.ts) →
+`UserService.getMe` in [`app/services/user_service.ts`](../app/services/user_service.ts).
 
 Example:
 
@@ -128,25 +144,24 @@ uploading `avatar` or `background`.
 | `avatar` | file | JPG, JPEG, PNG or WebP, max 2 MB |
 | `background` | file | JPG, JPEG, PNG or WebP, max 2 MB |
 
-Validation: [`app/validators/user.ts:15-22`](../app/validators/user.ts),
-[`app/validators/shared_fields.ts:6-30`](../app/validators/shared_fields.ts).
-Limits: [`app/constants/user_constants.ts:4-10`](../app/constants/user_constants.ts),
-[`app/constants/assets_constants.ts:1-19`](../app/constants/assets_constants.ts).
+Validation: [`app/validators/user.ts`](../app/validators/user.ts),
+[`app/validators/shared_fields.ts`](../app/validators/shared_fields.ts).
+Limits: [`app/constants/user_constants.ts`](../app/constants/user_constants.ts),
+[`app/constants/assets_constants.ts`](../app/constants/assets_constants.ts).
 
 Reserved usernames (rejected by the validator): `me`, `search`, `u`, `admin`, `api`, `avatar`,
-`background`, `friends`, `lessons` ([`app/constants/user_constants.ts:11-21`](../app/constants/user_constants.ts)).
+`background`, `friends`, `lessons` ([`app/constants/user_constants.ts`](../app/constants/user_constants.ts)).
 
 **Response (`200 OK`):** updated `Me` object.
 
 **Side effects:**
 
 - Avatars are resized to 512×512 `cover` and stored as WebP (quality 80). Backgrounds are resized to
-  1200×400 `cover` and stored as WebP ([`app/services/user_service.ts:154-200`](../app/services/user_service.ts),
-  [`app/constants/assets_constants.ts:1-19`](../app/constants/assets_constants.ts)). The previous file is deleted
+  1200×400 `cover` and stored as WebP (`UserService.uploadAvatar` / `uploadBackground`,
+  [`app/constants/assets_constants.ts`](../app/constants/assets_constants.ts)). The previous file is deleted
   from storage on a best-effort basis.
 - Publishes `user.data.updated` on every successful update, and `user.username.updated` when `username`
-  is in the payload ([`app/services/user_service.ts:121-128`](../app/services/user_service.ts)).
-  See [`events.md`](events.md).
+  is in the payload (`UserService.update`). See [`events.md`](events.md).
 
 **Asset errors (`422`):** see [Errors](#errors).
 
@@ -156,7 +171,7 @@ Reserved usernames (rejected by the validator): `me`, `search`, `u`, `admin`, `a
 
 These routes use the local `lesson_completeds` and `lesson_ongoings` tables
 ([`database.md`](database.md)). Pagination query parameters are `page` (default 1) and `limit`
-(default 20, max 50, min 1) ([`app/services/utils_service.ts:16-24`](../app/services/utils_service.ts),
+(default 20, max 50, min 1) (`getPaginationParams` in [`app/services/utils_service.ts`](../app/services/utils_service.ts),
 [`app/constants/global_constants.ts:12-16`](../app/constants/global_constants.ts)).
 
 ### `GET /me/lessons/completed`
@@ -166,8 +181,7 @@ Paginated list of the user's completed lessons, newest first (`completed_at` des
 **Query:** `page`, `limit`.
 **Response (`200 OK`):** Lucid paginator output (`meta` + `data` array of `LessonCompleted` rows, including `examId` and `scorePercent`).
 
-Source: [`app/controllers/lessons_controller.ts:7-11`](../app/controllers/lessons_controller.ts),
-[`app/services/lesson_service.ts:49-54`](../app/services/lesson_service.ts).
+Source: `LessonsController.completed`, `LessonService.lessonsCompleted`.
 
 ### `GET /me/lessons/ongoing`
 
@@ -176,8 +190,7 @@ Paginated list of lessons the user has started, newest first (`started_at` desce
 **Query:** `page`, `limit`.
 **Response (`200 OK`):** Lucid paginator output (`meta` + `data` array of `LessonOngoing` rows).
 
-Source: [`app/controllers/lessons_controller.ts:13-18`](../app/controllers/lessons_controller.ts),
-[`app/services/lesson_service.ts:56-61`](../app/services/lesson_service.ts).
+Source: `LessonsController.ongoing`, `LessonService.lessonsOngoing`.
 
 ### `GET /me/lessons/:lessonId`
 
@@ -185,8 +198,7 @@ Returns the user's status for one lesson. Completed takes precedence over ongoin
 
 **Response (`200 OK`):** a JSON string: `"none"`, `"ongoing"` or `"completed"`.
 
-Source: [`app/controllers/lessons_controller.ts:39-44`](../app/controllers/lessons_controller.ts),
-[`app/services/lesson_service.ts:10-18`](../app/services/lesson_service.ts).
+Source: `LessonsController.status`, `LessonService.getStatus`.
 
 ### `POST /me/lessons/:lessonId/subscribe`
 
@@ -199,9 +211,7 @@ Lesson Service ([`integrations.md`](integrations.md#lesson-service)).
 **Errors:** `403` `{ "message": "Can't subscribe to your own lesson" }` if `lesson.authorId` matches the
 authenticated user.
 
-Source: [`start/routes.ts:30-35`](../start/routes.ts),
-[`app/controllers/lessons_controller.ts:20-29`](../app/controllers/lessons_controller.ts),
-[`app/services/lesson_service.ts:20-25`](../app/services/lesson_service.ts).
+Source: [`start/routes.ts`](../start/routes.ts), `LessonsController.subscribe`, `LessonService.startLesson`.
 
 ### `DELETE /me/lessons/:lessonId/unsubscribe`
 
@@ -209,9 +219,7 @@ Removes the ongoing record for the lesson. Runs the `verifyLesson` middleware fi
 
 **Response (`204 No Content`)**, no body.
 
-Source: [`start/routes.ts:30-35`](../start/routes.ts),
-[`app/controllers/lessons_controller.ts:31-37`](../app/controllers/lessons_controller.ts),
-[`app/services/lesson_service.ts:63-65`](../app/services/lesson_service.ts).
+Source: [`start/routes.ts`](../start/routes.ts), `LessonsController.unsubscribe`, `LessonService.deleteOngoingLesson`.
 
 **Lesson-check errors** (from `verify_lesson_middleware.ts`):
 
@@ -223,7 +231,7 @@ Source: [`start/routes.ts:30-35`](../start/routes.ts),
 | Network error or 5 s timeout | `503` `{ "message": "Lessons service unavailable" }` |
 | Missing `lessonId` | `400` `{ "message": "Lesson id is required" }` |
 
-Source: [`app/middleware/verify_lesson_middleware.ts:16-57`](../app/middleware/verify_lesson_middleware.ts).
+Source: [`app/middleware/verify_lesson_middleware.ts`](../app/middleware/verify_lesson_middleware.ts).
 
 ---
 
@@ -240,8 +248,7 @@ row.
 
 **Response (`200 OK`):** array of `User` rows.
 
-Source: [`app/controllers/friends_controller.ts:6-10`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:83-93`](../app/services/friendship_service.ts).
+Source: `FriendsController.index`, `FriendshipService.getFriends`.
 
 ### `GET /me/friends/requests`
 
@@ -249,8 +256,7 @@ Pending requests the current user has **received**.
 
 **Response (`200 OK`):** array of `Friendship` rows with `user` preloaded.
 
-Source: [`app/controllers/friends_controller.ts:12-16`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:95-100`](../app/services/friendship_service.ts).
+Source: `FriendsController.pendingRequests`, `FriendshipService.getReceivedRequests`.
 
 ### `GET /me/friends/requests/sent`
 
@@ -258,8 +264,7 @@ Pending requests the current user has **sent**.
 
 **Response (`200 OK`):** array of `Friendship` rows with `friend` preloaded.
 
-Source: [`app/controllers/friends_controller.ts:18-22`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:102-107`](../app/services/friendship_service.ts).
+Source: `FriendsController.sentRequests`, `FriendshipService.getSentRequests`.
 
 ### `POST /me/friends/requests/:friendId`
 
@@ -270,8 +275,7 @@ user**, this call accepts it instead of creating a second row.
 
 **Errors:** `400 E_CANNOT_FRIEND_SELF`, `409 E_ALREADY_FRIENDS`, `409 E_FRIEND_REQUEST_ALREADY_PENDING`.
 
-Source: [`app/controllers/friends_controller.ts:24-29`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:27-43`](../app/services/friendship_service.ts).
+Source: `FriendsController.sendRequest`, `FriendshipService.sendRequest`.
 
 ### `DELETE /me/friends/requests/:friendId`
 
@@ -281,9 +285,7 @@ Cancels a request the current user **sent** to `friendId` while it is still pend
 
 **Errors:** `404 E_FRIENDSHIP_NOT_FOUND` if there is no pending request from the current user to `friendId`.
 
-Source: [`app/controllers/friends_controller.ts:38-43`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:57-60`](../app/services/friendship_service.ts),
-[`app/services/friendship_service.ts:62-71`](../app/services/friendship_service.ts).
+Source: `FriendsController.cancelRequest`, `FriendshipService.cancelRequest`, `FriendshipService.findPending`.
 
 ### `GET /me/friends/:friendId`
 
@@ -299,8 +301,7 @@ Returns the relationship between the current user and `friendId`.
 | `pending_sent` | Current user sent a pending request |
 | `pending_received` | Current user received a pending request |
 
-Source: [`app/controllers/friends_controller.ts:31-36`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:11-25`](../app/services/friendship_service.ts),
+Source: `FriendsController.getStatus`, `FriendshipService.getStatus`,
 [`app/constants/friendship_status.ts:6`](../app/constants/friendship_status.ts).
 
 ### `DELETE /me/friends/:friendId`
@@ -311,8 +312,7 @@ Removes an accepted friendship with `friendId`.
 
 **Errors:** `404 E_FRIENDSHIP_NOT_FOUND` if no accepted friendship exists.
 
-Source: [`app/controllers/friends_controller.ts:59-64`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:73-81`](../app/services/friendship_service.ts).
+Source: `FriendsController.destroy`, `FriendshipService.unfriend`.
 
 ### `PATCH /me/friends/requests/:askingId/accept`
 
@@ -322,8 +322,7 @@ Accepts a pending request that `askingId` sent to the current user.
 
 **Errors:** `404 E_FRIENDSHIP_NOT_FOUND` if no pending request from `askingId` exists.
 
-Source: [`app/controllers/friends_controller.ts:45-50`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:45-50`](../app/services/friendship_service.ts).
+Source: `FriendsController.acceptRequest`, `FriendshipService.acceptRequest`.
 
 ### `PATCH /me/friends/requests/:askingId/decline`
 
@@ -333,8 +332,7 @@ Declines a pending request from `askingId`. The row is deleted.
 
 **Errors:** `404 E_FRIENDSHIP_NOT_FOUND` if no pending request from `askingId` exists.
 
-Source: [`app/controllers/friends_controller.ts:52-57`](../app/controllers/friends_controller.ts),
-[`app/services/friendship_service.ts:52-55`](../app/services/friendship_service.ts).
+Source: `FriendsController.declineRequest`, `FriendshipService.declineRequest`.
 
 ---
 
@@ -342,8 +340,7 @@ Source: [`app/controllers/friends_controller.ts:52-57`](../app/controllers/frien
 
 Public responses use `PublicUser`, which omits `avatarUrl`, `backgroundUrl`, `lastExamDate`,
 `streakDoneToday` and the timestamps other than the two asset-update times
-([`app/constants/user_constants.ts:24-38`](../app/constants/user_constants.ts),
-[`app/services/user_service.ts:202-216`](../app/services/user_service.ts)).
+([`app/constants/user_constants.ts`](../app/constants/user_constants.ts), `UserService.toPublic`).
 `currentStreak` is dynamically computed by `StreakService.getCurrentStreak` so expired streaks
 return `0`.
 
@@ -388,11 +385,10 @@ with configurable sorting and pagination. Empty-string query parameters are stri
 The `meta` keys follow Lucid's paginator output. Rate-limited to 100 requests per minute by the
 `search` limiter ([`start/limiter.ts:14-16`](../start/limiter.ts)).
 
-Source: [`app/controllers/users_controller.ts:103-117`](../app/controllers/users_controller.ts),
-[`app/services/user_service.ts:59-83`](../app/services/user_service.ts),
-[`app/validators/user.ts:24-30`](../app/validators/user.ts),
+Source: `UsersController.search`, `UserService.searchByUsername`,
+[`app/validators/user.ts`](../app/validators/user.ts),
 [`app/constants/global_constants.ts:1-10`](../app/constants/global_constants.ts),
-[`app/constants/user_constants.ts:47-51`](../app/constants/user_constants.ts).
+`USER_SORT_COLUMNS` in [`app/constants/user_constants.ts`](../app/constants/user_constants.ts).
 
 ### `GET /u/:username`
 
@@ -401,8 +397,7 @@ Public profile by username.
 **Response (`200 OK`):** `PublicUser`.
 **Errors:** `404 E_USER_NOT_FOUND`.
 
-Source: [`app/controllers/users_controller.ts:26-32`](../app/controllers/users_controller.ts),
-[`app/services/user_service.ts:54-57`](../app/services/user_service.ts).
+Source: `UsersController.showByUsername`, `UserService.findByUsername`.
 
 ### `GET /:id`
 
@@ -411,8 +406,7 @@ Public profile by UUID.
 **Response (`200 OK`):** `PublicUser`.
 **Errors:** `404 E_USER_NOT_FOUND`.
 
-Source: [`app/controllers/users_controller.ts:18-24`](../app/controllers/users_controller.ts),
-[`app/services/user_service.ts:49-52`](../app/services/user_service.ts).
+Source: `UsersController.show`, `UserService.findById`.
 
 ### `GET /:id/avatar`
 
@@ -422,13 +416,13 @@ Streams the user's avatar.
 **Errors:** `404 E_USER_NOT_FOUND` if the user does not exist. `404 E_USER_ASSET_NOT_FOUND` if the user has no avatar
 or the file is missing from storage.
 
-Source: [`app/controllers/users_controller.ts:61-80`](../app/controllers/users_controller.ts).
+Source: `UsersController.getAvatar`.
 
 ### `GET /:id/background`
 
 Streams the user's background image. Same headers and error codes as the avatar.
 
-Source: [`app/controllers/users_controller.ts:82-101`](../app/controllers/users_controller.ts).
+Source: `UsersController.getBackground`.
 
 ### `GET /username/available`
 
@@ -457,8 +451,7 @@ or
 A reserved name returns `reason: "reserved"`. Any other validation failure returns the second form. The
 endpoint always returns `200`. It is rate-limited to 100 requests per minute.
 
-Source: [`app/controllers/users_controller.ts:45-59`](../app/controllers/users_controller.ts),
-[`app/validators/user.ts:32-34`](../app/validators/user.ts).
+Source: `UsersController.usernameAvailable`, `checkUsernameValidator` in [`app/validators/user.ts`](../app/validators/user.ts).
 
 ---
 
@@ -495,7 +488,7 @@ background is 600 wide and 200 high, so the "too low" message uses the width val
 
 Input that fails the VineJS rules in [`app/validators/`](../app/validators/) is rejected before the
 handler runs. The framework's validation error is used, with status `422`. Username collisions and
-reserved names are reported this way on `PATCH /me` ([`app/validators/user.ts:6-22`](../app/validators/user.ts)).
+reserved names are reported this way on `PATCH /me` ([`app/validators/user.ts`](../app/validators/user.ts)).
 
 ### Auth and lesson-check errors
 
@@ -510,13 +503,15 @@ See [Authentication](#authentication) and [Lessons](#lessons) above.
   `UserBackgroundNotFoundException` ([`app/exceptions/user_background_not_found_exception.ts:3-5`](../app/exceptions/user_background_not_found_exception.ts))
   has no code and no message, and is not used. The `AvatarException` and `BackgroundException` base classes are
   only extended, never thrown directly.
-- **Debug output.** `searchByUsername` calls `.debug(true)` on the Lucid query ([`app/services/user_service.ts:76`](../app/services/user_service.ts)).
-- **`sortBy=updated_at` sorts by `users.created_at`.** In `USER_SORT_COLUMNS` ([`app/constants/user_constants.ts:47-51`](../app/constants/user_constants.ts)), `SortType.LAST_UPDATED` maps to `users.created_at`.
+- **Debug output.** `searchByUsername` calls `.debug(true)` on the Lucid query (`UserService.searchByUsername`).
+- **`sortBy=updated_at` sorts by `users.created_at`.** In `USER_SORT_COLUMNS` ([`app/constants/user_constants.ts`](../app/constants/user_constants.ts)), `SortType.LAST_UPDATED` maps to `users.created_at`.
 - **Handlers with no body.** `cancelRequest`, `declineRequest` and `unfriend` return `undefined`, so the response
   body depends on the framework default. Only `unsubscribe` sets an explicit status (`204`).
 - **`PATCH /me` replaces files before saving the row.** The new file is uploaded, and the old file is deleted from
-  storage, before `user.save()` runs ([`app/services/user_service.ts:93-117`](../app/services/user_service.ts)). If the
+  storage, before `user.save()` runs (`UserService.update`). If the
   save then fails, the database still points at the deleted key and the user's asset returns `404 E_USER_ASSET_NOT_FOUND`.
   The writes are not in a single transaction.
+- **Public asset route.** `GET /api/v1/profile/assets/*` serves any storage key directly, bypassing
+  `GET /:id/avatar` and its cache headers (see [Package routes](#package-routes)).
 - **Bruno collection.** Only `GetMe.bru` exists ([`UserServiceAPI/GetMe.bru`](../UserServiceAPI/GetMe.bru)). The
   other routes have no request files.

@@ -17,8 +17,10 @@ comes from the **Lesson Service**.
 Other services provide cross-cutting concerns:
 
 - **Auth Service** verifies bearer tokens and publishes `auth.user.created` / `auth.user.deleted`.
-- **Lesson Service** confirms that a lesson exists before a user subscribes to it.
-- **Exam Service** publishes `exam.paper.submitted`, which completes the related lesson (if any) and updates the user's streak.
+- **Lesson Service** confirms that a lesson exists before a user subscribes to it, and publishes
+  `lesson.lesson.deleted`, which purges the local progress for that lesson.
+- **Exam Service** publishes `exam.paper.submitted`, which completes the linked lesson and, on first
+  completion, updates the user's streak (ignored for exams without a linked lesson or authored by the student).
 - **Redis** carries the broker streams in both directions.
 - **Prometheus** scrapes this service's metrics endpoint.
 
@@ -27,9 +29,10 @@ Other services provide cross-cutting concerns:
 - Serves the current user's profile (`GET /me`, `PATCH /me`), including avatar and background upload.
 - Serves public profiles by username or UUID, and sortable user search by username prefix.
 - Manages friendships: send, accept, decline, cancel, unfriend, and list.
-- Tracks lesson progress and daily exam streaks per user: subscribe, unsubscribe, ongoing and completed lists.
+- Tracks lesson progress and daily streaks per user: subscribe, unsubscribe, ongoing and completed lists.
 - Publishes `user.data.updated` and `user.username.updated` events to the `user.events` stream.
-- Consumes events from the `auth`, `lesson` and `exam` streams to create, delete and update local data.
+- Consumes `auth.user.created`, `auth.user.deleted`, `lesson.started`, `lesson.lesson.deleted` and
+  `exam.paper.submitted` to create, delete and update local data.
 - Applies rate limiting to search and exposes Prometheus metrics.
 
 ## Documentation map
@@ -52,7 +55,7 @@ Backend-User-Service/
 │   ├── exceptions/           # Domain exceptions and the global error handler
 │   ├── middleware/           # Bearer token and lesson verification
 │   ├── models/               # Lucid ORM models
-│   ├── services/             # Domain operations and external calls
+│   ├── services/             # Domain operations and external calls (incl. streaks)
 │   └── validators/           # VineJS request validators
 ├── config/                   # Framework configuration (database, drive, limiter, prometheus, ...)
 ├── database/
@@ -121,6 +124,8 @@ documented in each reference page rather than fixed here. The most important:
   documents a different payload. See [`events.md`](docs/events.md#lessonstarted-stream-lessonevents).
 - **Auth Service outages look like invalid tokens.** Clients receive `401`. See
   [`integrations.md`](docs/integrations.md#auth-service).
+- **Public Drive route.** `GET /api/v1/profile/assets/*` serves stored files directly.
+  See [`api.md`](docs/api.md#package-routes).
 
 ## Notes on authorship
 

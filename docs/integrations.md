@@ -56,8 +56,9 @@ not reached. An Auth Service outage therefore looks to clients like an invalid t
 
 ## Lesson Service
 
-Used only by the lesson subscribe and unsubscribe routes, to check that a lesson exists and the caller
-may access it.
+Used by the lesson subscribe and unsubscribe routes, to check that a lesson exists and the caller
+may access it. It is also an **event producer** for this service: it publishes `lesson.lesson.deleted` on
+`lesson.events`, which is consumed to purge local progress (see [`events.md`](events.md)).
 
 ### Verification request
 
@@ -67,29 +68,28 @@ Accept: application/json
 Authorization: <forwarded from the incoming request>
 ```
 
-Source: [`app/middleware/verify_lesson_middleware.ts:24-35`](../app/middleware/verify_lesson_middleware.ts).
+Source: [`app/middleware/verify_lesson_middleware.ts`](../app/middleware/verify_lesson_middleware.ts).
 
 The `Authorization` header from the incoming request is forwarded as-is. The `lessonId` is URL-encoded.
-The request is aborted after **5 seconds** ([`app/middleware/verify_lesson_middleware.ts:34`](../app/middleware/verify_lesson_middleware.ts)).
+The request is aborted after **5 seconds**.
 
-On success the response body is stored on `ctx.lesson` and the request continues
-([`app/middleware/verify_lesson_middleware.ts:56`](../app/middleware/verify_lesson_middleware.ts)).
+On success the response body is stored on `ctx.lesson` and the request continues.
 The `subscribe` handler reads `ctx.lesson.authorId` and rejects self-subscriptions with `403`
-([`app/controllers/lessons_controller.ts:24-26`](../app/controllers/lessons_controller.ts)).
+(`LessonsController.subscribe`).
 
 Applied to `POST /me/lessons/:lessonId/subscribe` and `DELETE /me/lessons/:lessonId/unsubscribe`
-([`start/routes.ts:30-35`](../start/routes.ts)).
+([`start/routes.ts`](../start/routes.ts)).
 
 ### Status mapping
 
-| Lesson Service result | This service responds | Source |
-|-----------------------|-----------------------|--------|
-| Network error or timeout | `503` `{ "message": "Lessons service unavailable" }` | [`app/middleware/verify_lesson_middleware.ts:36-39`](../app/middleware/verify_lesson_middleware.ts) |
-| `404` | `404` `{ "message": "Lesson <id> not found" }` | [`app/middleware/verify_lesson_middleware.ts:41-43`](../app/middleware/verify_lesson_middleware.ts) |
-| `401` | `401` `{ "message": "Not authorized to access this lesson" }` | [`app/middleware/verify_lesson_middleware.ts:45-49`](../app/middleware/verify_lesson_middleware.ts) |
-| `403` | `403` `{ "message": "Not authorized to access this lesson" }` | [`app/middleware/verify_lesson_middleware.ts:45-49`](../app/middleware/verify_lesson_middleware.ts) |
-| Any other non-2xx | `502` `{ "message": "Unable to validate lesson" }` | [`app/middleware/verify_lesson_middleware.ts:51-53`](../app/middleware/verify_lesson_middleware.ts) |
-| 2xx | Continues to the handler | [`app/middleware/verify_lesson_middleware.ts:56-58`](../app/middleware/verify_lesson_middleware.ts) |
+| Lesson Service result | This service responds |
+|-----------------------|-----------------------|
+| Network error or timeout | `503` `{ "message": "Lessons service unavailable" }` |
+| `404` | `404` `{ "message": "Lesson <id> not found" }` |
+| `401` | `401` `{ "message": "Not authorized to access this lesson" }` |
+| `403` | `403` `{ "message": "Not authorized to access this lesson" }` |
+| Any other non-2xx | `502` `{ "message": "Unable to validate lesson" }` |
+| 2xx | Continues to the handler |
 
 ### Configuration
 
@@ -103,17 +103,18 @@ the `user-api` container in [`docker-compose.yml:21`](../docker-compose.yml), an
 
 Redis is the transport for `@yosone/broker`. The service publishes to one stream and consumes from three.
 
-| Setting | Value | Source |
-|---------|-------|--------|
-| URL | `process.env.REDIS_URL`, default `redis://redis:6379` | [`providers/broker_provider.ts:30`](../providers/broker_provider.ts) |
-| Consumer group | `user-api` | [`providers/broker_provider.ts:28`](../providers/broker_provider.ts) |
-| Consumer name | `user-consumer` | [`providers/broker_provider.ts:29`](../providers/broker_provider.ts) |
-| Publish stream | `user.events` | [`app/constants/events.ts:5`](../app/constants/events.ts) |
-| Consume streams | `auth.events`, `lesson.events`, `exam.events` | [`providers/broker_provider.ts:81-89`](../providers/broker_provider.ts) |
+| Setting | Value |
+|---------|-------|
+| URL | `process.env.REDIS_URL`, default `redis://redis:6379` |
+| Consumer group | `user-api` |
+| Consumer name | `user-consumer` |
+| Log level | `LOGLEVEL.INFO` |
+| Publish stream | `user.events` ([`app/constants/events.ts:5`](../app/constants/events.ts)) |
+| Consume streams | `auth.events`, `lesson.events`, `exam.events` |
+| Consumed types | `auth.user.created`, `auth.user.deleted`, `lesson.started`, `lesson.lesson.deleted`, `exam.paper.submitted` |
 
 Lifecycle: `Broker.init` in `start()`, consumers registered in `ready()`, `Broker.disconnect()` in
-`shutdown()` ([`providers/broker_provider.ts:26-33`](../providers/broker_provider.ts),
-[`providers/broker_provider.ts:80-97`](../providers/broker_provider.ts)).
+`shutdown()` ([`providers/broker_provider.ts`](../providers/broker_provider.ts)).
 
 **Configuration drift:** `REDIS_URL` is read from `process.env` directly. It is not in `start/env.ts` and
 not in `.env.example` or `docker-compose.yml`. The compose file does not start a Redis container, so the
@@ -136,32 +137,34 @@ Avatars and backgrounds are stored with `@adonisjs/drive` on the `fs` disk.
 | `serveFiles` | `true`, route base `api/v1/profile/assets/` | [`config/drive.ts:15-16`](../config/drive.ts) |
 
 Keys follow the pattern `avatars/<userId>-<timestamp>.webp` and `backgrounds/<userId>-<timestamp>.webp`
-([`app/services/user_service.ts:168`](../app/services/user_service.ts),
-[`app/services/user_service.ts:194`](../app/services/user_service.ts)). Files are written with
+(`UserService.uploadAvatar` / `uploadBackground`). Files are written with
 `drive.use().put(key, buffer)`. Replaced files are deleted with `drive.use().delete(old)`, best-effort
-([`app/services/user_service.ts:98-101`](../app/services/user_service.ts)).
+(`UserService.update`).
 
-Clients do not receive the storage key. They fetch images through the controller routes
-`GET /:id/avatar` and `GET /:id/background` ([`app/controllers/users_controller.ts:61-101`](../app/controllers/users_controller.ts)).
+The application's own routes `GET /:id/avatar` and `GET /:id/background` stream the images with cache headers
+([`app/controllers/users_controller.ts`](../app/controllers/users_controller.ts)).
 
-**Drift:** `config/drive.ts` configures `serveFiles` under `api/v1/profile/assets/`, but no route in
-[`start/routes.ts`](../start/routes.ts) uses that base path. The public image URLs are the controller routes above.
-Whether the Drive route is registered as well is not verified here.
+`serveFiles` is active: `GET /api/v1/profile/assets/*` is registered (`drive.fs.serve`) with
+`visibility: 'public'`. Any storage key is therefore directly downloadable, bypassing the controller routes
+and their `Cache-Control` headers.
+
+Docker: the `user-storage` volume is mounted on `/app/storage`, and the image pre-creates `avatars` and
+`backgrounds` there with `node:node` ownership. See [`configuration.md`](configuration.md#dockerfile).
 
 ---
 
 ## Failure behaviour summary
 
-| Dependency down or failing | Effect on this service | Client sees | Source |
-|----------------------------|------------------------|-------------|--------|
-| Auth Service | Token verification returns `null` | `401` `Invalid token` on every `/me` route | [`app/services/verify_token_service.ts:8-13`](../app/services/verify_token_service.ts) |
-| Auth Service slow | No timeout; request waits | Slow `/me` responses | [`app/services/verify_token_service.ts:5`](../app/services/verify_token_service.ts) |
-| Lesson Service unreachable or timed out (5 s) | Subscribe and unsubscribe fail | `503` | [`app/middleware/verify_lesson_middleware.ts:36-39`](../app/middleware/verify_lesson_middleware.ts) |
-| Lesson Service returns an unexpected status | Subscribe and unsubscribe fail | `502` | [`app/middleware/verify_lesson_middleware.ts:51-53`](../app/middleware/verify_lesson_middleware.ts) |
-| Redis unavailable at boot | Startup error handling is not in this repository (`Broker.init` and `consume(...).start()` are not wrapped) | Not applicable to HTTP | [`providers/broker_provider.ts:26-33`](../providers/broker_provider.ts) |
-| Redis unavailable at publish | The event is queued in memory and retried up to 5 times (`@yosone/broker` defaults). After that it is dropped with no handler attached. `PATCH /me` still succeeds. | `PATCH /me` still succeeds | [`app/constants/events.ts:19`](../app/constants/events.ts), `node_modules/@yosone/broker/dist/broker/publisher.js` |
-| Drive write fails during upload | Upload aborted | `500` `E_ASSET_UPLOAD_FAILED` | [`app/services/user_service.ts:171-173`](../app/services/user_service.ts) |
-| Drive file missing for an existing key | Asset route cannot stream | `404` `E_USER_ASSET_NOT_FOUND` | [`app/controllers/users_controller.ts:71-73`](../app/controllers/users_controller.ts) |
+| Dependency down or failing | Effect on this service | Client sees |
+|----------------------------|------------------------|-------------|
+| Auth Service | Token verification returns `null` | `401` `Invalid token` on every `/me` route |
+| Auth Service slow | No timeout; request waits | Slow `/me` responses |
+| Lesson Service unreachable or timed out (5 s) | Subscribe and unsubscribe fail | `503` |
+| Lesson Service returns an unexpected status | Subscribe and unsubscribe fail | `502` |
+| Redis unavailable at boot | Startup error handling is not in this repository (`Broker.init` and `consume(...).start()` are not wrapped) | Not applicable to HTTP |
+| Redis unavailable at publish | The event is queued in memory and retried up to 5 times (`@yosone/broker` defaults). After that it is dropped with no handler attached. `PATCH /me` still succeeds. | `PATCH /me` still succeeds |
+| Drive write fails during upload | Upload aborted | `500` `E_ASSET_UPLOAD_FAILED` |
+| Drive file missing for an existing key | Asset route cannot stream | `404` `E_USER_ASSET_NOT_FOUND` |
 
 ---
 
@@ -172,3 +175,4 @@ Whether the Drive route is registered as well is not verified here.
 - **No timeout on token verification,** unlike the lesson check's 5 s timeout.
 - **`REDIS_URL` is undeclared.** It is read directly from `process.env` outside `start/env.ts`. See
   [`configuration.md`](configuration.md).
+- **Public Drive route.** The Drive route is registered and public (see above).
