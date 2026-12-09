@@ -73,22 +73,22 @@ Local profile record, one row per authenticated user. The row is created either 
 Service emits `auth.user.created` (see [`events.md`](events.md)) or lazily on the first profile read
 or write, via `UserService.findEnsuredById` ([`app/services/user_service.ts`](../app/services/user_service.ts)).
 
-| Column | Type | Nullable | Default | Notes |
-|--------|------|----------|---------|-------|
-| `id` | `uuid` | No | — | Primary key; matches the Auth Service user ID. |
-| `username` | `string` | No | — | Unique. Generated as `user_<uuid-without-dashes>` on creation (`generateUniqueTemporaryUsername` in [`app/services/utils_service.ts`](../app/services/utils_service.ts)), truncated to 20 characters. |
-| `firstname` | `string` | Yes | — | Trimmed, max 30 characters at the validator level. |
-| `lastname` | `string` | Yes | — | Trimmed, max 30 characters at the validator level. |
-| `bio` | `text` | Yes | — | Trimmed, max 5000 characters at the validator level. |
-| `created_at` | `timestamp` | Yes | — | Set on insert (`autoCreate`). |
-| `updated_at` | `timestamp` | Yes | — | Set on insert and every update (`autoCreate`, `autoUpdate`). |
-| `avatar_url` | `string` | Yes | — | Storage key (e.g. `avatars/<id>-<timestamp>.webp`). Not returned in public responses; the image is served through `GET /:id/avatar`. |
-| `background_url` | `string` | Yes | — | Storage key (e.g. `backgrounds/<id>-<timestamp>.webp`). Served through `GET /:id/background`. |
-| `avatar_updated_at` | `timestamp` | Yes | — | Set when an avatar is uploaded. Returned as `avatarUpdatedAt`. |
-| `background_updated_at` | `timestamp` | Yes | — | Set when a background is uploaded. Returned as `backgroundUpdatedAt`. |
-| `current_streak` | `integer` | No | `0` | Updated by `StreakService.recordActivity` on the **first completion** of a lesson-linked exam by a non-author (see [`events.md`](events.md)). Returned as `currentStreak`, dynamically computed as `0` if more than 1 UTC day has passed since `last_exam_date`. |
-| `longest_streak` | `integer` | No | `0` | Highest `current_streak` reached; updated by `StreakService.recordActivity`. Returned as `longestStreak`. |
-| `last_exam_date` | `date` | Yes | — | UTC date of the user's most recent **first lesson completion**; updated by `StreakService.recordActivity`. Returned as `lastExamDate` on `GET /me` and `PATCH /me` only. |
+| Column                  | Type        | Nullable | Default | Notes                                                                                                                                                                                                                                                            |
+| ----------------------- | ----------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | `uuid`      | No       | —       | Primary key; matches the Auth Service user ID.                                                                                                                                                                                                                   |
+| `username`              | `string`    | No       | —       | Unique. Generated as `user_<uuid-without-dashes>` on creation (`generateUniqueTemporaryUsername` in [`app/services/utils_service.ts`](../app/services/utils_service.ts)), truncated to 20 characters.                                                            |
+| `firstname`             | `string`    | Yes      | —       | Trimmed, max 30 characters at the validator level.                                                                                                                                                                                                               |
+| `lastname`              | `string`    | Yes      | —       | Trimmed, max 30 characters at the validator level.                                                                                                                                                                                                               |
+| `bio`                   | `text`      | Yes      | —       | Trimmed, max 5000 characters at the validator level.                                                                                                                                                                                                             |
+| `created_at`            | `timestamp` | Yes      | —       | Set on insert (`autoCreate`).                                                                                                                                                                                                                                    |
+| `updated_at`            | `timestamp` | Yes      | —       | Set on insert and every update (`autoCreate`, `autoUpdate`).                                                                                                                                                                                                     |
+| `avatar_url`            | `string`    | Yes      | —       | Storage key (e.g. `avatars/<id>-<timestamp>.webp`). Not returned in public responses; the image is served through `GET /:id/avatar`.                                                                                                                             |
+| `background_url`        | `string`    | Yes      | —       | Storage key (e.g. `backgrounds/<id>-<timestamp>.webp`). Served through `GET /:id/background`.                                                                                                                                                                    |
+| `avatar_updated_at`     | `timestamp` | Yes      | —       | Set when an avatar is uploaded. Returned as `avatarUpdatedAt`.                                                                                                                                                                                                   |
+| `background_updated_at` | `timestamp` | Yes      | —       | Set when a background is uploaded. Returned as `backgroundUpdatedAt`.                                                                                                                                                                                            |
+| `current_streak`        | `integer`   | No       | `0`     | Updated by `StreakService.recordActivity` on the **first completion** of a lesson-linked exam by a non-author (see [`events.md`](events.md)). Returned as `currentStreak`, dynamically computed as `0` if more than 1 UTC day has passed since `last_exam_date`. |
+| `longest_streak`        | `integer`   | No       | `0`     | Highest `current_streak` reached; updated by `StreakService.recordActivity`. Returned as `longestStreak`.                                                                                                                                                        |
+| `last_exam_date`        | `date`      | Yes      | —       | UTC date of the user's most recent **first lesson completion**; updated by `StreakService.recordActivity`. Returned as `lastExamDate` on `GET /me` and `PATCH /me` only.                                                                                         |
 
 Migration: [`database/migrations/1782318841743_create_users_table.ts:7-23`](../database/migrations/1782318841743_create_users_table.ts)
 
@@ -99,13 +99,13 @@ Model: [`app/models/user.ts:8`](../app/models/user.ts)
 One row per friend request or accepted friendship. The direction is stored: `user_id` is the
 initiator, `friend_id` is the target.
 
-| Column | Type | Nullable | Default | Notes |
-|--------|------|----------|---------|-------|
-| `id` | `integer` | No | auto-increment | Primary key. |
-| `user_id` | `uuid` | No | — | FK → `users.id`, `ON DELETE CASCADE`. Initiator. |
-| `friend_id` | `uuid` | No | — | FK → `users.id`, `ON DELETE CASCADE`. Target. |
-| `status` | `enum('pending','accepted')` | No | `pending` | Values from `FriendshipStatus` ([`app/constants/friendship_status.ts:1-4`](../app/constants/friendship_status.ts)). |
-| `created_at` | `timestamp` | Yes | — | Set on insert (`autoCreate`). The table has no `updated_at`. |
+| Column       | Type                         | Nullable | Default        | Notes                                                                                                               |
+| ------------ | ---------------------------- | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`         | `integer`                    | No       | auto-increment | Primary key.                                                                                                        |
+| `user_id`    | `uuid`                       | No       | —              | FK → `users.id`, `ON DELETE CASCADE`. Initiator.                                                                    |
+| `friend_id`  | `uuid`                       | No       | —              | FK → `users.id`, `ON DELETE CASCADE`. Target.                                                                       |
+| `status`     | `enum('pending','accepted')` | No       | `pending`      | Values from `FriendshipStatus` ([`app/constants/friendship_status.ts:1-4`](../app/constants/friendship_status.ts)). |
+| `created_at` | `timestamp`                  | Yes      | —              | Set on insert (`autoCreate`). The table has no `updated_at`.                                                        |
 
 Indexes and constraints:
 
@@ -123,14 +123,14 @@ Model: [`app/models/friendship.ts:8-20`](../app/models/friendship.ts)
 Records that a user completed a lesson. The table name is `lesson_completeds` (plural of the
 migration's `lesson_completed`), which is what Lucid infers for the `LessonCompleted` model.
 
-| Column | Type | Nullable | Default | Notes |
-|--------|------|----------|---------|-------|
-| `id` | `integer` | No | auto-increment | Primary key. |
-| `user_id` | `uuid` | No | — | FK → `users.id`, `ON DELETE CASCADE`. |
-| `lesson_id` | `uuid` | No | — | **No foreign key.** The lesson is owned by the Lesson Service. |
-| `exam_id` | `uuid` | No | — | **No foreign key.** The exam that completed the lesson (owned by the Exam Service). |
-| `score_percent` | `float` | No | — | Percentage score achieved on the exam. |
-| `completed_at` | `timestamp` | No | — | Set on insert by the model's `autoCreate` decorator ([`app/models/lesson_completion.ts:11-12`](../app/models/lesson_completion.ts)) and refreshed to UTC now on re-completion. |
+| Column          | Type        | Nullable | Default        | Notes                                                                                                                                                                          |
+| --------------- | ----------- | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`            | `integer`   | No       | auto-increment | Primary key.                                                                                                                                                                   |
+| `user_id`       | `uuid`      | No       | —              | FK → `users.id`, `ON DELETE CASCADE`.                                                                                                                                          |
+| `lesson_id`     | `uuid`      | No       | —              | **No foreign key.** The lesson is owned by the Lesson Service.                                                                                                                 |
+| `exam_id`       | `uuid`      | No       | —              | **No foreign key.** The exam that completed the lesson (owned by the Exam Service).                                                                                            |
+| `score_percent` | `float`     | No       | —              | Percentage score achieved on the exam.                                                                                                                                         |
+| `completed_at`  | `timestamp` | No       | —              | Set on insert by the model's `autoCreate` decorator ([`app/models/lesson_completion.ts:11-12`](../app/models/lesson_completion.ts)) and refreshed to UTC now on re-completion. |
 
 No unique constraint exists on `(user_id, lesson_id)`. `LessonService.completeLesson` uses
 `updateOrCreate` inside a transaction to avoid duplicates and update `exam_id`, `score_percent`,
@@ -145,12 +145,12 @@ Model: [`app/models/lesson_completion.ts:7-13`](../app/models/lesson_completion.
 
 Records that a user has started (subscribed to) a lesson but not yet completed it.
 
-| Column | Type | Nullable | Default | Notes |
-|--------|------|----------|---------|-------|
-| `id` | `integer` | No | auto-increment | Primary key. |
-| `user_id` | `uuid` | No | — | FK → `users.id`, `ON DELETE CASCADE`. |
-| `lesson_id` | `uuid` | No | — | **No foreign key.** The lesson is owned by the Lesson Service. |
-| `started_at` | `timestamp` | Yes | — | Set on insert (`autoCreate`). Returned as `startedAt`. |
+| Column       | Type        | Nullable | Default        | Notes                                                          |
+| ------------ | ----------- | -------- | -------------- | -------------------------------------------------------------- |
+| `id`         | `integer`   | No       | auto-increment | Primary key.                                                   |
+| `user_id`    | `uuid`      | No       | —              | FK → `users.id`, `ON DELETE CASCADE`.                          |
+| `lesson_id`  | `uuid`      | No       | —              | **No foreign key.** The lesson is owned by the Lesson Service. |
+| `started_at` | `timestamp` | Yes      | —              | Set on insert (`autoCreate`). Returned as `startedAt`.         |
 
 Migration: [`database/migrations/1782323255490_create_lesson_ongoings_table.ts:7-13`](../database/migrations/1782323255490_create_lesson_ongoings_table.ts)
 
@@ -161,11 +161,11 @@ Model: [`app/models/lesson_ongoing.ts:7-13`](../app/models/lesson_ongoing.ts)
 Backing table for the rate limiter, used only when `LIMITER_STORE=database`. When
 `LIMITER_STORE=memory`, this table is created by the migration but never written.
 
-| Column | Type | Nullable | Default | Notes |
-|--------|------|----------|---------|-------|
-| `key` | `string(255)` | No | — | Primary key. The limiter's bucket key. |
-| `points` | `integer(9)` | No | `0` | Points consumed in the current window. |
-| `expire` | `bigint` (unsigned) | Yes | — | Window expiry timestamp. |
+| Column   | Type                | Nullable | Default | Notes                                  |
+| -------- | ------------------- | -------- | ------- | -------------------------------------- |
+| `key`    | `string(255)`       | No       | —       | Primary key. The limiter's bucket key. |
+| `points` | `integer(9)`        | No       | `0`     | Points consumed in the current window. |
+| `expire` | `bigint` (unsigned) | Yes      | —       | Window expiry timestamp.               |
 
 Migration: [`database/migrations/1786899348804_create_rate_limits_table.ts:7-11`](../database/migrations/1786899348804_create_rate_limits_table.ts)
 

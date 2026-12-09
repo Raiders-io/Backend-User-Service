@@ -13,21 +13,21 @@ Consumed event types: `auth.user.created`, `auth.user.deleted`, `lesson.started`
 
 ## Stream configuration
 
-| Direction | Stream | Consumer / publisher | Source |
-|-----------|--------|----------------------|--------|
-| Publish | `user.events` | `EventPublisher` | [`app/constants/events.ts:4-5`](../app/constants/events.ts) |
-| Consume | `auth.events` | Auth Service | `BrokerProvider.ready` ([`providers/broker_provider.ts`](../providers/broker_provider.ts)) |
-| Consume | `lesson.events` | Lesson Service | `BrokerProvider.ready` |
-| Consume | `exam.events` | Exam Service | `BrokerProvider.ready` |
+| Direction | Stream          | Consumer / publisher | Source                                                                                     |
+| --------- | --------------- | -------------------- | ------------------------------------------------------------------------------------------ |
+| Publish   | `user.events`   | `EventPublisher`     | [`app/constants/events.ts:4-5`](../app/constants/events.ts)                                |
+| Consume   | `auth.events`   | Auth Service         | `BrokerProvider.ready` ([`providers/broker_provider.ts`](../providers/broker_provider.ts)) |
+| Consume   | `lesson.events` | Lesson Service       | `BrokerProvider.ready`                                                                     |
+| Consume   | `exam.events`   | Exam Service         | `BrokerProvider.ready`                                                                     |
 
 Broker options, from `Broker.init` in `BrokerProvider.start`:
 
-| Option | Value |
-|--------|-------|
-| `group` | `user-api` |
-| `consumer` | `user-consumer` |
+| Option     | Value                                                 |
+| ---------- | ----------------------------------------------------- |
+| `group`    | `user-api`                                            |
+| `consumer` | `user-consumer`                                       |
 | `redisUrl` | `process.env.REDIS_URL`, default `redis://redis:6379` |
-| `logLevel` | `LOGLEVEL.INFO` |
+| `logLevel` | `LOGLEVEL.INFO`                                       |
 
 Broker lifecycle: `Broker.init` runs in `start()`, consumers are registered in `ready()`, and
 `Broker.disconnect()` runs in `shutdown()`. The provider only loads in the `web` environment
@@ -65,7 +65,7 @@ Sent after every successful `PATCH /me` and after processing a lesson-linked `ex
 
 ```ts
 {
-  user: PublicUser   // same shape as GET /api/v1/profile/u/:username
+  user: PublicUser // same shape as GET /api/v1/profile/u/:username
   date: Date
 }
 ```
@@ -81,8 +81,8 @@ Sent after `PATCH /me` only when the payload contains a `username`.
 
 ```ts
 {
-  userId: string     // UUID
-  username: string   // new username, lower-cased
+  userId: string // UUID
+  username: string // new username, lower-cased
   date: Date
 }
 ```
@@ -103,8 +103,8 @@ handlers are listed.
 
 Creates the local `users` row with a temporary username.
 
-| Field read | Type | Required |
-|------------|------|----------|
+| Field read       | Type          | Required                                        |
+| ---------------- | ------------- | ----------------------------------------------- |
 | `payload.userId` | string (UUID) | Yes. The handler does nothing if it is missing. |
 
 Action: `UserService.create(userId)`. The operation is idempotent: if a row already
@@ -114,8 +114,8 @@ exists (for example because `GET /me` created it first), `create` returns the ex
 
 Deletes the user's local profile and all lesson data.
 
-| Field read | Type | Required |
-|------------|------|----------|
+| Field read       | Type          | Required                                         |
+| ---------------- | ------------- | ------------------------------------------------ |
 | `payload.userId` | string (UUID) | Yes. The handler returns early if it is missing. |
 
 Action (`handleUserDeleted`): both of the following run in parallel with `Promise.allSettled`:
@@ -132,9 +132,9 @@ Because both calls run regardless, a failure in one does not stop the other.
 
 Starts an ongoing lesson for the user.
 
-| Field read | Type | Required |
-|------------|------|----------|
-| `payload.userId` | string (UUID) | Yes. The handler returns early if it is missing. |
+| Field read         | Type          | Required                                         |
+| ------------------ | ------------- | ------------------------------------------------ |
+| `payload.userId`   | string (UUID) | Yes. The handler returns early if it is missing. |
 | `payload.lessonId` | string (UUID) | Yes. The handler returns early if it is missing. |
 
 Action (`handleLessonStarted`): `LessonService.startLesson(userId, lessonId)`.
@@ -149,8 +149,8 @@ relying on this path.
 
 Removes all local progress for one or several deleted lessons.
 
-| Field read | Type | Required |
-|------------|------|----------|
+| Field read         | Type                      | Required                                         |
+| ------------------ | ------------------------- | ------------------------------------------------ |
 | `payload.lessonId` | string (UUID) \| string[] | Yes. The handler returns early if it is missing. |
 
 Typed as `LessonDeletedPayload` (`lessonId`, `authorId`, `date`) in [`app/constants/events.ts`](../app/constants/events.ts).
@@ -164,14 +164,14 @@ Action (`handleLessonDeleted`): normalises `lessonId` to an array, drops falsy v
 Completes the linked lesson and updates the streak. Payload interface: `ExamPaperSubmittedEvent`
 ([`app/constants/events.ts`](../app/constants/events.ts)).
 
-| Field read | Type | Required |
-|------------|------|----------|
-| `payload.studentId` | string (UUID) | Yes |
-| `payload.exam.id` | string (UUID) | Yes (stored as `exam_id`) |
-| `payload.exam.lessonRelatedId` | string (UUID) \| null | Yes, otherwise the event is ignored |
-| `payload.exam.authorId` | string (UUID) | Yes, compared to `studentId` |
-| `payload.scorePercent` | number | Yes (stored as `score_percent`) |
-| `payload.completedAt` | string (ISO-8601) | Optional. Defaults to current UTC time. Used for the streak only. |
+| Field read                     | Type                  | Required                                                          |
+| ------------------------------ | --------------------- | ----------------------------------------------------------------- |
+| `payload.studentId`            | string (UUID)         | Yes                                                               |
+| `payload.exam.id`              | string (UUID)         | Yes (stored as `exam_id`)                                         |
+| `payload.exam.lessonRelatedId` | string (UUID) \| null | Yes, otherwise the event is ignored                               |
+| `payload.exam.authorId`        | string (UUID)         | Yes, compared to `studentId`                                      |
+| `payload.scorePercent`         | number                | Yes (stored as `score_percent`)                                   |
+| `payload.completedAt`          | string (ISO-8601)     | Optional. Defaults to current UTC time. Used for the streak only. |
 
 Action (`handleLessonCompleted`):
 
@@ -196,13 +196,13 @@ leaves the user unchanged, the next day gives `current_streak + 1`, a longer gap
 
 ## Failure handling
 
-| Situation | Behaviour | Source |
-|-----------|-----------|--------|
-| Publish call | `brokerPublish(...)` is called without `await`. The `@yosone/broker` publisher queues the event in memory, retries up to 5 times with about 1 s delay (defaults), and then drops it when no failure handler is given. A Redis outage does not make `publish` throw. Queued events are lost if the process exits before they are sent. | [`app/constants/events.ts:19`](../app/constants/events.ts), `node_modules/@yosone/broker/dist/broker/publisher.js` |
-| `auth.user.deleted` partial failure | Both operations run. Any rejection is aggregated and rethrown as `MsgCriticalError`. | `BrokerProvider.handleUserDeleted` |
-| Missing required field | Handler returns without error. The event is consumed and nothing is written. | All handlers in `BrokerProvider` |
-| Handler throws (other than `MsgCriticalError`) | Passed to the broker library. The library's retry and acknowledgement behaviour is not defined in this repository. | — |
-| Redis unreachable at boot | Not handled in this repository. `Broker.init` and `consume(...).start()` are not wrapped. | `BrokerProvider.start`, `BrokerProvider.ready` |
+| Situation                                      | Behaviour                                                                                                                                                                                                                                                                                                                             | Source                                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Publish call                                   | `brokerPublish(...)` is called without `await`. The `@yosone/broker` publisher queues the event in memory, retries up to 5 times with about 1 s delay (defaults), and then drops it when no failure handler is given. A Redis outage does not make `publish` throw. Queued events are lost if the process exits before they are sent. | [`app/constants/events.ts:19`](../app/constants/events.ts), `node_modules/@yosone/broker/dist/broker/publisher.js` |
+| `auth.user.deleted` partial failure            | Both operations run. Any rejection is aggregated and rethrown as `MsgCriticalError`.                                                                                                                                                                                                                                                  | `BrokerProvider.handleUserDeleted`                                                                                 |
+| Missing required field                         | Handler returns without error. The event is consumed and nothing is written.                                                                                                                                                                                                                                                          | All handlers in `BrokerProvider`                                                                                   |
+| Handler throws (other than `MsgCriticalError`) | Passed to the broker library. The library's retry and acknowledgement behaviour is not defined in this repository.                                                                                                                                                                                                                    | —                                                                                                                  |
+| Redis unreachable at boot                      | Not handled in this repository. `Broker.init` and `consume(...).start()` are not wrapped.                                                                                                                                                                                                                                             | `BrokerProvider.start`, `BrokerProvider.ready`                                                                     |
 
 ---
 

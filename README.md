@@ -37,13 +37,13 @@ Other services provide cross-cutting concerns:
 
 ## Documentation map
 
-| Document | What it covers |
-|----------|----------------|
-| [`database.md`](docs/database.md) | Mermaid ER diagram and field dictionary for every table. |
-| [`api.md`](docs/api.md) | REST API reference: routes, request and response shapes, auth rules, errors. |
-| [`events.md`](docs/events.md) | Event catalog and Redis broker stream contract. |
-| [`integrations.md`](docs/integrations.md) | External service contracts (Auth, Lesson, Redis, filesystem assets). |
-| [`configuration.md`](docs/configuration.md) | Environment variables, Docker setup, Makefile, `start.sh`, runbook. |
+| Document                                    | What it covers                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------- |
+| [`database.md`](docs/database.md)           | Mermaid ER diagram and field dictionary for every table.                     |
+| [`api.md`](docs/api.md)                     | REST API reference: routes, request and response shapes, auth rules, errors. |
+| [`events.md`](docs/events.md)               | Event catalog and Redis broker stream contract.                              |
+| [`integrations.md`](docs/integrations.md)   | External service contracts (Auth, Lesson, Redis, filesystem assets).         |
+| [`configuration.md`](docs/configuration.md) | Environment variables, Docker setup, Makefile, `start.sh`, runbook.          |
 
 ## Project structure
 

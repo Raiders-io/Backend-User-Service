@@ -17,30 +17,30 @@ base or are not in `routes.ts`: see [Package routes](#package-routes).
 
 ## Route overview
 
-| Method | Path | Auth | Rate limit | Purpose |
-|--------|------|------|------------|---------|
-| `GET` | `/me` | Bearer | — | Current user profile |
-| `PATCH` | `/me` | Bearer | — | Update current user profile and assets |
-| `GET` | `/me/lessons/completed` | Bearer | — | Paginated completed lessons |
-| `GET` | `/me/lessons/ongoing` | Bearer | — | Paginated ongoing lessons |
-| `GET` | `/me/lessons/:lessonId` | Bearer | — | Lesson status for current user |
-| `POST` | `/me/lessons/:lessonId/subscribe` | Bearer + lesson check | — | Start a lesson |
-| `DELETE` | `/me/lessons/:lessonId/unsubscribe` | Bearer + lesson check | — | Stop following a lesson |
-| `GET` | `/me/friends` | Bearer | — | List accepted friends |
-| `GET` | `/me/friends/requests` | Bearer | — | Pending requests received |
-| `GET` | `/me/friends/requests/sent` | Bearer | — | Pending requests sent |
-| `POST` | `/me/friends/requests/:friendId` | Bearer | — | Send a friend request |
-| `DELETE` | `/me/friends/requests/:friendId` | Bearer | — | Cancel a sent request |
-| `GET` | `/me/friends/:friendId` | Bearer | — | Relationship status with a user |
-| `DELETE` | `/me/friends/:friendId` | Bearer | — | Remove an accepted friend |
-| `PATCH` | `/me/friends/requests/:askingId/accept` | Bearer | — | Accept a received request |
-| `PATCH` | `/me/friends/requests/:askingId/decline` | Bearer | — | Decline a received request |
-| `GET` | `/search` | Public | 100 / min | Search/list users by username prefix with sorting |
-| `GET` | `/u/:username` | Public | — | Public profile by username |
-| `GET` | `/:id` | Public | — | Public profile by UUID |
-| `GET` | `/:id/avatar` | Public | — | Avatar image (WebP) |
-| `GET` | `/:id/background` | Public | — | Background image (WebP) |
-| `GET` | `/username/available` | Public | 100 / min | Check whether a username is free |
+| Method   | Path                                     | Auth                  | Rate limit | Purpose                                           |
+| -------- | ---------------------------------------- | --------------------- | ---------- | ------------------------------------------------- |
+| `GET`    | `/me`                                    | Bearer                | —          | Current user profile                              |
+| `PATCH`  | `/me`                                    | Bearer                | —          | Update current user profile and assets            |
+| `GET`    | `/me/lessons/completed`                  | Bearer                | —          | Paginated completed lessons                       |
+| `GET`    | `/me/lessons/ongoing`                    | Bearer                | —          | Paginated ongoing lessons                         |
+| `GET`    | `/me/lessons/:lessonId`                  | Bearer                | —          | Lesson status for current user                    |
+| `POST`   | `/me/lessons/:lessonId/subscribe`        | Bearer + lesson check | —          | Start a lesson                                    |
+| `DELETE` | `/me/lessons/:lessonId/unsubscribe`      | Bearer + lesson check | —          | Stop following a lesson                           |
+| `GET`    | `/me/friends`                            | Bearer                | —          | List accepted friends                             |
+| `GET`    | `/me/friends/requests`                   | Bearer                | —          | Pending requests received                         |
+| `GET`    | `/me/friends/requests/sent`              | Bearer                | —          | Pending requests sent                             |
+| `POST`   | `/me/friends/requests/:friendId`         | Bearer                | —          | Send a friend request                             |
+| `DELETE` | `/me/friends/requests/:friendId`         | Bearer                | —          | Cancel a sent request                             |
+| `GET`    | `/me/friends/:friendId`                  | Bearer                | —          | Relationship status with a user                   |
+| `DELETE` | `/me/friends/:friendId`                  | Bearer                | —          | Remove an accepted friend                         |
+| `PATCH`  | `/me/friends/requests/:askingId/accept`  | Bearer                | —          | Accept a received request                         |
+| `PATCH`  | `/me/friends/requests/:askingId/decline` | Bearer                | —          | Decline a received request                        |
+| `GET`    | `/search`                                | Public                | 100 / min  | Search/list users by username prefix with sorting |
+| `GET`    | `/u/:username`                           | Public                | —          | Public profile by username                        |
+| `GET`    | `/:id`                                   | Public                | —          | Public profile by UUID                            |
+| `GET`    | `/:id/avatar`                            | Public                | —          | Avatar image (WebP)                               |
+| `GET`    | `/:id/background`                        | Public                | —          | Background image (WebP)                           |
+| `GET`    | `/username/available`                    | Public                | 100 / min  | Check whether a username is free                  |
 
 Source: [`start/routes.ts:14-85`](../start/routes.ts). The `/me` group is wrapped with
 `middleware.auth()`. The `searchThrottle` limiter is attached to `/search` and `/username/available`.
@@ -55,10 +55,10 @@ A commented-out route, `GET /:id/friends`, exists in `start/routes.ts` and is no
 These routes appear in the generated route registry (`.adonisjs/client/registry`) but are not declared in
 `start/routes.ts`. They are registered by the Drive and Prometheus packages.
 
-| Method | Path | Auth | Name | Purpose |
-|--------|------|------|------|---------|
-| `GET`, `HEAD` | `/api/v1/profile/assets/*` | Public | `drive.fs.serve` | Serves files from the `fs` disk (`serveFiles: true` in [`config/drive.ts`](../config/drive.ts)) |
-| `GET`, `HEAD` | `/private/profile/metrics` | None (empty IP allow-list) | `prometheus.metrics` | Prometheus metrics ([`config/prometheus.ts`](../config/prometheus.ts)) |
+| Method        | Path                       | Auth                       | Name                 | Purpose                                                                                         |
+| ------------- | -------------------------- | -------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET`, `HEAD` | `/api/v1/profile/assets/*` | Public                     | `drive.fs.serve`     | Serves files from the `fs` disk (`serveFiles: true` in [`config/drive.ts`](../config/drive.ts)) |
+| `GET`, `HEAD` | `/private/profile/metrics` | None (empty IP allow-list) | `prometheus.metrics` | Prometheus metrics ([`config/prometheus.ts`](../config/prometheus.ts))                          |
 
 The Drive route serves any storage key (for example `avatars/<userId>-<timestamp>.webp`) directly, without
 the cache headers set by `GET /:id/avatar`.
@@ -70,10 +70,10 @@ the cache headers set by `GET /:id/avatar`.
 Routes under `/me` run `verify_token_middleware`
 ([`app/middleware/verify_token_middleware.ts:12-26`](../app/middleware/verify_token_middleware.ts)):
 
-| Condition | Response |
-|-----------|----------|
-| No `Authorization` header | `401` `{ "message": "Missing token" }` |
-| Auth Service rejects the token | `401` `{ "message": "Invalid token" }` |
+| Condition                          | Response                                          |
+| ---------------------------------- | ------------------------------------------------- |
+| No `Authorization` header          | `401` `{ "message": "Missing token" }`            |
+| Auth Service rejects the token     | `401` `{ "message": "Invalid token" }`            |
 | Auth Service unreachable or throws | `401` `{ "message": "Auth verification failed" }` |
 
 On success the middleware sets `ctx.userId` to the Auth Service user ID. Controllers read it through
@@ -135,14 +135,14 @@ The repository's Bruno stub is [`UserServiceAPI/GetMe.bru`](../UserServiceAPI/Ge
 Updates the authenticated user's profile. Every field is optional. Send `multipart/form-data` when
 uploading `avatar` or `background`.
 
-| Field | Type | Rules |
-|-------|------|-------|
-| `username` | string | Trimmed, lower-cased, alphanumeric plus `_`, max 20 chars, not reserved, unique among other users |
-| `firstname` | string \| null | Trimmed, max 30 chars |
-| `lastname` | string \| null | Trimmed, max 30 chars |
-| `bio` | string \| null | Trimmed, max 5000 chars |
-| `avatar` | file | JPG, JPEG, PNG or WebP, max 2 MB |
-| `background` | file | JPG, JPEG, PNG or WebP, max 2 MB |
+| Field        | Type           | Rules                                                                                             |
+| ------------ | -------------- | ------------------------------------------------------------------------------------------------- |
+| `username`   | string         | Trimmed, lower-cased, alphanumeric plus `_`, max 20 chars, not reserved, unique among other users |
+| `firstname`  | string \| null | Trimmed, max 30 chars                                                                             |
+| `lastname`   | string \| null | Trimmed, max 30 chars                                                                             |
+| `bio`        | string \| null | Trimmed, max 5000 chars                                                                           |
+| `avatar`     | file           | JPG, JPEG, PNG or WebP, max 2 MB                                                                  |
+| `background` | file           | JPG, JPEG, PNG or WebP, max 2 MB                                                                  |
 
 Validation: [`app/validators/user.ts`](../app/validators/user.ts),
 [`app/validators/shared_fields.ts`](../app/validators/shared_fields.ts).
@@ -223,13 +223,13 @@ Source: [`start/routes.ts`](../start/routes.ts), `LessonsController.unsubscribe`
 
 **Lesson-check errors** (from `verify_lesson_middleware.ts`):
 
-| Lesson Service response | This service responds |
-|-------------------------|-----------------------|
-| `404` | `404` `{ "message": "Lesson <id> not found" }` |
-| `401` or `403` | Same status, `{ "message": "Not authorized to access this lesson" }` |
-| Other non-2xx | `502` `{ "message": "Unable to validate lesson" }` |
-| Network error or 5 s timeout | `503` `{ "message": "Lessons service unavailable" }` |
-| Missing `lessonId` | `400` `{ "message": "Lesson id is required" }` |
+| Lesson Service response      | This service responds                                                |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `404`                        | `404` `{ "message": "Lesson <id> not found" }`                       |
+| `401` or `403`               | Same status, `{ "message": "Not authorized to access this lesson" }` |
+| Other non-2xx                | `502` `{ "message": "Unable to validate lesson" }`                   |
+| Network error or 5 s timeout | `503` `{ "message": "Lessons service unavailable" }`                 |
+| Missing `lessonId`           | `400` `{ "message": "Lesson id is required" }`                       |
 
 Source: [`app/middleware/verify_lesson_middleware.ts`](../app/middleware/verify_lesson_middleware.ts).
 
@@ -293,12 +293,12 @@ Returns the relationship between the current user and `friendId`.
 
 **Response (`200 OK`):** a JSON string, one of:
 
-| Value | Meaning |
-|-------|---------|
-| `self` | `friendId` is the current user |
-| `none` | No relationship |
-| `friends` | Accepted |
-| `pending_sent` | Current user sent a pending request |
+| Value              | Meaning                                 |
+| ------------------ | --------------------------------------- |
+| `self`             | `friendId` is the current user          |
+| `none`             | No relationship                         |
+| `friends`          | Accepted                                |
+| `pending_sent`     | Current user sent a pending request     |
 | `pending_received` | Current user received a pending request |
 
 Source: `FriendsController.getStatus`, `FriendshipService.getStatus`,
@@ -351,13 +351,13 @@ with configurable sorting and pagination. Empty-string query parameters are stri
 
 **Query:**
 
-| Parameter | Type | Rules |
-|-----------|------|-------|
-| `query` | string | Optional. Alphanumeric plus `_`, trimmed and lower-cased. If omitted, returns all users. |
-| `page` | integer | Optional, min 1 (default 1) |
-| `limit` | integer | Optional, 1–50 (default 20) |
-| `sortBy` | enum | Optional: `title` (`users.username`), `created_at` (`users.created_at`), `updated_at` (currently maps to `users.created_at`). Default `title`. |
-| `direction` | enum | Optional: `asc` \| `desc` (default `asc`). Ties are broken by `users.id` ascending. |
+| Parameter   | Type    | Rules                                                                                                                                          |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `query`     | string  | Optional. Alphanumeric plus `_`, trimmed and lower-cased. If omitted, returns all users.                                                       |
+| `page`      | integer | Optional, min 1 (default 1)                                                                                                                    |
+| `limit`     | integer | Optional, 1–50 (default 20)                                                                                                                    |
+| `sortBy`    | enum    | Optional: `title` (`users.username`), `created_at` (`users.created_at`), `updated_at` (currently maps to `users.created_at`). Default `title`. |
+| `direction` | enum    | Optional: `asc` \| `desc` (default `asc`). Ties are broken by `users.id` ascending.                                                            |
 
 **Response (`200 OK`):**
 
@@ -463,22 +463,22 @@ The response envelope is produced by the framework's exception handler
 
 ### Errors used by routes
 
-| Status | Code | Default message | Thrown by | Source |
-|--------|------|-----------------|-----------|--------|
-| 400 | `E_CANNOT_FRIEND_SELF` | You cannot send a friend request to yourself | `sendRequest` | [`app/exceptions/friendships_exception.ts:3-7`](../app/exceptions/friendships_exception.ts) |
-| 401 | `E_USER_ID_NOT_FOUND` | User ID not found in context | `getUserId` | [`app/exceptions/user_id_not_found_exception.ts:3-6`](../app/exceptions/user_id_not_found_exception.ts) |
-| 404 | `E_USER_NOT_FOUND` | User not found | `show`, `showByUsername`, `getAvatar`, `getBackground` | [`app/exceptions/user_not_found_exception.ts:3-7`](../app/exceptions/user_not_found_exception.ts) |
-| 404 | `E_USER_ASSET_NOT_FOUND` | User Asset not found | `getAvatar`, `getBackground` | [`app/exceptions/assets_exception.ts:38-42`](../app/exceptions/assets_exception.ts) |
-| 404 | `E_FRIENDSHIP_NOT_FOUND` | This friendship does not exist | `cancelRequest`, `unfriend`, `acceptRequest`, `declineRequest` | [`app/exceptions/friendships_exception.ts:21-25`](../app/exceptions/friendships_exception.ts) |
-| 409 | `E_FRIEND_REQUEST_ALREADY_PENDING` | A friend request is already pending | `sendRequest` | [`app/exceptions/friendships_exception.ts:9-13`](../app/exceptions/friendships_exception.ts) |
-| 409 | `E_ALREADY_FRIENDS` | You are already friends with this user | `sendRequest` | [`app/exceptions/friendships_exception.ts:15-19`](../app/exceptions/friendships_exception.ts) |
-| 422 | `E_AVATAR_METADATA_UNREADABLE` | Unable to read image dimensions | `uploadAvatar` | [`app/exceptions/assets_exception.ts:8-12`](../app/exceptions/assets_exception.ts) |
-| 422 | `E_AVATAR_RESOLUTION_TOO_LOW` | Image resolution is too low (minimum 200x200px) | `uploadAvatar` | [`app/exceptions/assets_exception.ts:14-21`](../app/exceptions/assets_exception.ts) |
-| 422 | `E_AVATAR_RESOLUTION_TOO_HIGH` | Image resolution is too high (maximum 5000x5000px) | `uploadAvatar` | [`app/exceptions/assets_exception.ts:23-30`](../app/exceptions/assets_exception.ts) |
-| 422 | `E_BACKGROUND_METADATA_UNREADABLE` | Unable to read background image dimensions | `uploadBackground` | [`app/exceptions/assets_exception.ts:49-53`](../app/exceptions/assets_exception.ts) |
-| 422 | `E_BACKGROUND_RESOLUTION_TOO_LOW` | Background resolution is too low (minimum width/height of 600px) | `uploadBackground` | [`app/exceptions/assets_exception.ts:55-62`](../app/exceptions/assets_exception.ts) |
-| 422 | `E_BACKGROUND_RESOLUTION_TOO_HIGH` | Background resolution is too high (maximum 5000px) | `uploadBackground` | [`app/exceptions/assets_exception.ts:64-71`](../app/exceptions/assets_exception.ts) |
-| 500 | `E_ASSET_UPLOAD_FAILED` | Failed to upload an asset | `uploadAvatar`, `uploadBackground` | [`app/exceptions/assets_exception.ts:32-36`](../app/exceptions/assets_exception.ts) |
+| Status | Code                               | Default message                                                  | Thrown by                                                      | Source                                                                                                  |
+| ------ | ---------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 400    | `E_CANNOT_FRIEND_SELF`             | You cannot send a friend request to yourself                     | `sendRequest`                                                  | [`app/exceptions/friendships_exception.ts:3-7`](../app/exceptions/friendships_exception.ts)             |
+| 401    | `E_USER_ID_NOT_FOUND`              | User ID not found in context                                     | `getUserId`                                                    | [`app/exceptions/user_id_not_found_exception.ts:3-6`](../app/exceptions/user_id_not_found_exception.ts) |
+| 404    | `E_USER_NOT_FOUND`                 | User not found                                                   | `show`, `showByUsername`, `getAvatar`, `getBackground`         | [`app/exceptions/user_not_found_exception.ts:3-7`](../app/exceptions/user_not_found_exception.ts)       |
+| 404    | `E_USER_ASSET_NOT_FOUND`           | User Asset not found                                             | `getAvatar`, `getBackground`                                   | [`app/exceptions/assets_exception.ts:38-42`](../app/exceptions/assets_exception.ts)                     |
+| 404    | `E_FRIENDSHIP_NOT_FOUND`           | This friendship does not exist                                   | `cancelRequest`, `unfriend`, `acceptRequest`, `declineRequest` | [`app/exceptions/friendships_exception.ts:21-25`](../app/exceptions/friendships_exception.ts)           |
+| 409    | `E_FRIEND_REQUEST_ALREADY_PENDING` | A friend request is already pending                              | `sendRequest`                                                  | [`app/exceptions/friendships_exception.ts:9-13`](../app/exceptions/friendships_exception.ts)            |
+| 409    | `E_ALREADY_FRIENDS`                | You are already friends with this user                           | `sendRequest`                                                  | [`app/exceptions/friendships_exception.ts:15-19`](../app/exceptions/friendships_exception.ts)           |
+| 422    | `E_AVATAR_METADATA_UNREADABLE`     | Unable to read image dimensions                                  | `uploadAvatar`                                                 | [`app/exceptions/assets_exception.ts:8-12`](../app/exceptions/assets_exception.ts)                      |
+| 422    | `E_AVATAR_RESOLUTION_TOO_LOW`      | Image resolution is too low (minimum 200x200px)                  | `uploadAvatar`                                                 | [`app/exceptions/assets_exception.ts:14-21`](../app/exceptions/assets_exception.ts)                     |
+| 422    | `E_AVATAR_RESOLUTION_TOO_HIGH`     | Image resolution is too high (maximum 5000x5000px)               | `uploadAvatar`                                                 | [`app/exceptions/assets_exception.ts:23-30`](../app/exceptions/assets_exception.ts)                     |
+| 422    | `E_BACKGROUND_METADATA_UNREADABLE` | Unable to read background image dimensions                       | `uploadBackground`                                             | [`app/exceptions/assets_exception.ts:49-53`](../app/exceptions/assets_exception.ts)                     |
+| 422    | `E_BACKGROUND_RESOLUTION_TOO_LOW`  | Background resolution is too low (minimum width/height of 600px) | `uploadBackground`                                             | [`app/exceptions/assets_exception.ts:55-62`](../app/exceptions/assets_exception.ts)                     |
+| 422    | `E_BACKGROUND_RESOLUTION_TOO_HIGH` | Background resolution is too high (maximum 5000px)               | `uploadBackground`                                             | [`app/exceptions/assets_exception.ts:64-71`](../app/exceptions/assets_exception.ts)                     |
+| 500    | `E_ASSET_UPLOAD_FAILED`            | Failed to upload an asset                                        | `uploadAvatar`, `uploadBackground`                             | [`app/exceptions/assets_exception.ts:32-36`](../app/exceptions/assets_exception.ts)                     |
 
 Avatar and background dimension checks use the constants in
 [`app/constants/assets_constants.ts:1-19`](../app/constants/assets_constants.ts). The minimum for the
