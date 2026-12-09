@@ -16,7 +16,7 @@ FROM deps AS dev
 ENV NODE_ENV=development
 
 COPY . .
-RUN apk add busybox
+
 CMD ["npm", "run", "dev"]
 
 # ----------------------------

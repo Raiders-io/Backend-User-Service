@@ -1,8 +1,8 @@
-import type { ExamPaperSubmittedEvent } from '#constants/events'
+import type { ExamPaperSubmittedEvent, LessonDeletedPayload } from '#constants/events'
 import LessonService from '#services/lesson_service'
 import UserService from '#services/user_service'
 import type { ApplicationService } from '@adonisjs/core/types'
-import { type ApiEvent, Broker, consume, MsgCriticalError } from '@yosone/broker'
+import { type ApiEvent, Broker, consume, MsgCriticalError, LOGLEVEL } from '@yosone/broker'
 import StreakService from '#services/streak_service'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
@@ -28,7 +28,7 @@ export default class BrokerProvider {
       group: 'user-api',
       consumer: 'user-consumer',
       redisUrl: process.env.REDIS_URL || 'redis://redis:6379',
-      logLevel: 4,
+      logLevel: LOGLEVEL.INFO,
     })
   }
 
@@ -57,18 +57,39 @@ export default class BrokerProvider {
     await LessonService.startLesson(userId, lessonId)
   }
 
+  async handleLessonDeleted(event: ApiEvent<LessonDeletedPayload>) {
+    const { lessonId } = event.payload
+    if (!lessonId) return
+
+    const lessonIds = Array.isArray(lessonId) ? lessonId : [lessonId]
+    await LessonService.deleteByLessonIds(lessonIds.filter(Boolean))
+  }
+
   async handleLessonCompleted(event: ApiEvent<ExamPaperSubmittedEvent>) {
-    const { studentId, lessonRelatedId, examId, scorePercent, completedAt } = event.payload
-    if (!studentId) return
+    const { studentId, exam, scorePercent, completedAt } = event.payload
+    if (!studentId || !exam) return
+
+    if (!exam.lessonRelatedId) return
+
+    if (exam.authorId === studentId) return
 
     await UserService.findEnsuredById(studentId)
     const at = completedAt ? DateTime.fromISO(completedAt) : DateTime.utc()
 
+    const status = await LessonService.getStatus(studentId, exam.lessonRelatedId)
+    const firstCompletion = status !== 'completed'
+
     await db.transaction(async (trx) => {
-      if (lessonRelatedId) {
-        await LessonService.completeLesson(studentId, lessonRelatedId, examId, scorePercent, trx)
+      await LessonService.completeLesson(
+        studentId,
+        exam.lessonRelatedId!,
+        exam.id,
+        scorePercent,
+        trx
+      )
+      if (firstCompletion) {
+        await StreakService.recordActivity(studentId, at, trx)
       }
-      await StreakService.recordActivity(studentId, at, trx)
     })
 
     await UserService.publishUpdated(studentId)
@@ -85,7 +106,12 @@ export default class BrokerProvider {
         if (userId) await UserService.create(userId)
       })
       .start()
-    consume('lesson.events').on('lesson.started', this.handleLessonStarted).start()
+    consume('lesson.events')
+      .on('lesson.started', (e: ApiEvent<any>) => this.handleLessonStarted(e))
+      .on('lesson.lesson.deleted', (e: ApiEvent<LessonDeletedPayload>) =>
+        this.handleLessonDeleted(e)
+      )
+      .start()
     consume('exam.events').on('exam.paper.submitted', this.handleLessonCompleted).start()
   }
 

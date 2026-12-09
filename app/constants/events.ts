@@ -22,15 +22,23 @@ class EventPublisher {
 }
 
 export interface ExamPaperSubmittedEvent {
-  examPaperId: string
-  examId: string
-  examTitle: string
-  lessonRelatedId: string | null
+  exam: {
+    id: string
+    title: string
+    lessonRelatedId: string | null
+    authorId: string
+  }
   completedAt: string
   studentId: string
   scorePercent: number
   earnedPoints: number
   totalPoints: number
+}
+
+export interface LessonDeletedPayload {
+  lessonId: string | string[]
+  authorId: string
+  date: Date
 }
 
 export default new EventPublisher()

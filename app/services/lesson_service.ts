@@ -74,6 +74,15 @@ class LessonService {
       LessonOngoing.query().where('user_id', userId).delete(),
     ])
   }
+
+  async deleteByLessonIds(lessonIds: string[]) {
+    if (lessonIds.length === 0) return
+
+    await db.transaction(async (trx) => {
+      await LessonCompleted.query({ client: trx }).whereIn('lesson_id', lessonIds).delete()
+      await LessonOngoing.query({ client: trx }).whereIn('lesson_id', lessonIds).delete()
+    })
+  }
 }
 
 export default new LessonService()
