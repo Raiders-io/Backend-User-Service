@@ -18,16 +18,16 @@ Other services provide cross-cutting concerns:
 
 - **Auth Service** verifies bearer tokens and publishes `auth.user.created` / `auth.user.deleted`.
 - **Lesson Service** confirms that a lesson exists before a user subscribes to it.
-- **Exam Service** publishes `exam.paper.submitted`, which completes a lesson for the user.
+- **Exam Service** publishes `exam.paper.submitted`, which completes the related lesson (if any) and updates the user's streak.
 - **Redis** carries the broker streams in both directions.
 - **Prometheus** scrapes this service's metrics endpoint.
 
 ## What this service does
 
 - Serves the current user's profile (`GET /me`, `PATCH /me`), including avatar and background upload.
-- Serves public profiles by username or UUID, and user search by username prefix.
+- Serves public profiles by username or UUID, and sortable user search by username prefix.
 - Manages friendships: send, accept, decline, cancel, unfriend, and list.
-- Tracks lesson progress per user: subscribe, unsubscribe, ongoing and completed lists.
+- Tracks lesson progress and daily exam streaks per user: subscribe, unsubscribe, ongoing and completed lists.
 - Publishes `user.data.updated` and `user.username.updated` events to the `user.events` stream.
 - Consumes events from the `auth`, `lesson` and `exam` streams to create, delete and update local data.
 - Applies rate limiting to search and exposes Prometheus metrics.
@@ -113,14 +113,12 @@ written to the local filesystem through `@adonisjs/drive`.
 The configuration in this repository does not match the code in several places. These are
 documented in each reference page rather than fixed here. The most important:
 
-- **`LESSON_SERVICE_URL` and `REDIS_URL` are not declared** in [`start/env.ts`](start/env.ts) and
-  are not passed into the `user-api` container. Subscribe and unsubscribe return `503` in the container.
+- **`REDIS_URL` is not declared** in [`start/env.ts`](start/env.ts) and is not passed into the
+  `user-api` container (it falls back to `redis://redis:6379`).
   See [`configuration.md`](docs/configuration.md#drift-and-notes).
 - **`.env.example` is stale.** It omits `LESSON_SERVICE_URL`, `REDIS_URL` and `DB_CONNECTION`.
 - **`lesson.started` payload mismatch.** The consumer expects `userId` and `lessonId`. The Lesson Service
   documents a different payload. See [`events.md`](docs/events.md#lessonstarted-stream-lessonevents).
-- **`auth.user.created` is not idempotent.** A second event for an existing user fails on the primary key.
-  See [`events.md`](docs/events.md#drift-and-notes).
 - **Auth Service outages look like invalid tokens.** Clients receive `401`. See
   [`integrations.md`](docs/integrations.md#auth-service).
 

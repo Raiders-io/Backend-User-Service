@@ -4,7 +4,7 @@ The User Service communicates asynchronously through a **Redis-backed broker** (
 publishes its own events to one stream and consumes events from three streams owned by other services.
 Events are plain objects with a `type` and a `payload`.
 
-Source for the broker setup: [`providers/broker_provider.ts:22-29`](../providers/broker_provider.ts).
+Source for the broker setup: [`providers/broker_provider.ts:26-33`](../providers/broker_provider.ts).
 
 ---
 
@@ -13,22 +13,22 @@ Source for the broker setup: [`providers/broker_provider.ts:22-29`](../providers
 | Direction | Stream | Consumer / publisher | Source |
 |-----------|--------|----------------------|--------|
 | Publish | `user.events` | `EventPublisher` | [`app/constants/events.ts:4-5`](../app/constants/events.ts) |
-| Consume | `auth.events` | Auth Service | [`providers/broker_provider.ts:66-72`](../providers/broker_provider.ts) |
-| Consume | `lesson.events` | Lesson Service | [`providers/broker_provider.ts:73`](../providers/broker_provider.ts) |
-| Consume | `exam.events` | Exam Service | [`providers/broker_provider.ts:74`](../providers/broker_provider.ts) |
+| Consume | `auth.events` | Auth Service | [`providers/broker_provider.ts:81-87`](../providers/broker_provider.ts) |
+| Consume | `lesson.events` | Lesson Service | [`providers/broker_provider.ts:88`](../providers/broker_provider.ts) |
+| Consume | `exam.events` | Exam Service | [`providers/broker_provider.ts:89`](../providers/broker_provider.ts) |
 
 Broker options, from `Broker.init`:
 
 | Option | Value | Source |
 |--------|-------|--------|
-| `group` | `user-api` | [`providers/broker_provider.ts:24`](../providers/broker_provider.ts) |
-| `consumer` | `user-consumer` | [`providers/broker_provider.ts:25`](../providers/broker_provider.ts) |
-| `redisUrl` | `process.env.REDIS_URL`, default `redis://redis:6379` | [`providers/broker_provider.ts:26`](../providers/broker_provider.ts) |
-| `logLevel` | `4` | [`providers/broker_provider.ts:27`](../providers/broker_provider.ts) |
+| `group` | `user-api` | [`providers/broker_provider.ts:28`](../providers/broker_provider.ts) |
+| `consumer` | `user-consumer` | [`providers/broker_provider.ts:29`](../providers/broker_provider.ts) |
+| `redisUrl` | `process.env.REDIS_URL`, default `redis://redis:6379` | [`providers/broker_provider.ts:30`](../providers/broker_provider.ts) |
+| `logLevel` | `4` | [`providers/broker_provider.ts:31`](../providers/broker_provider.ts) |
 
-Broker lifecycle: `Broker.init` runs in `start()` ([`providers/broker_provider.ts:22-29`](../providers/broker_provider.ts)),
-consumers are registered in `ready()` ([`providers/broker_provider.ts:65-75`](../providers/broker_provider.ts)), and
-`Broker.disconnect()` runs on shutdown ([`providers/broker_provider.ts:80-82`](../providers/broker_provider.ts)).
+Broker lifecycle: `Broker.init` runs in `start()` ([`providers/broker_provider.ts:26-33`](../providers/broker_provider.ts)),
+consumers are registered in `ready()` ([`providers/broker_provider.ts:80-90`](../providers/broker_provider.ts)), and
+`Broker.disconnect()` runs on shutdown ([`providers/broker_provider.ts:95-97`](../providers/broker_provider.ts)).
 
 ---
 
@@ -56,7 +56,7 @@ The publisher's type map is defined at [`app/constants/events.ts:7-10`](../app/c
 
 ### `user.data.updated`
 
-Sent after every successful `PATCH /me`.
+Sent after every successful `PATCH /me` and after processing `exam.paper.submitted`.
 
 **Payload:**
 
@@ -67,7 +67,9 @@ Sent after every successful `PATCH /me`.
 }
 ```
 
-Source: [`app/services/user_service.ts:101`](../app/services/user_service.ts),
+Source: [`app/services/user_service.ts:121`](../app/services/user_service.ts),
+[`app/services/user_service.ts:225-228`](../app/services/user_service.ts),
+[`providers/broker_provider.ts:74`](../providers/broker_provider.ts),
 [`app/constants/events.ts:8`](../app/constants/events.ts).
 
 ### `user.username.updated`
@@ -84,7 +86,7 @@ Sent after `PATCH /me` only when the payload contains a `username`.
 }
 ```
 
-Source: [`app/services/user_service.ts:103-108`](../app/services/user_service.ts),
+Source: [`app/services/user_service.ts:123-128`](../app/services/user_service.ts),
 [`app/constants/events.ts:9`](../app/constants/events.ts).
 
 ---
@@ -92,8 +94,9 @@ Source: [`app/services/user_service.ts:103-108`](../app/services/user_service.ts
 ## Consumed events
 
 Each consumer runs as a `consume(stream).on(type, handler).start()` chain. Handlers are in
-[`providers/broker_provider.ts:31-60`](../providers/broker_provider.ts). The producers of these events are other services. Their payload
-shapes are not defined in this repository, so only the fields read by these handlers are listed.
+[`providers/broker_provider.ts:35-75`](../providers/broker_provider.ts). The producers of these events are other services. Only
+`ExamPaperSubmittedEvent` is typed in this repository ([`app/constants/events.ts:24-34`](../app/constants/events.ts)); for the
+other events, only the fields read by the handlers are listed.
 
 ### `auth.user.created` (stream `auth.events`)
 
@@ -103,12 +106,9 @@ Creates the local `users` row with a temporary username.
 |------------|------|----------|
 | `payload.userId` | string (UUID) | Yes. The handler does nothing if it is missing. |
 
-Action: `UserService.create(userId)` ([`providers/broker_provider.ts:68-71`](../providers/broker_provider.ts),
-[`app/services/user_service.ts:33-37`](../app/services/user_service.ts)).
-
-**Note:** `create` runs an unconditional insert. If the local row already exists, for example because
-`GET /me` created it first, the insert fails on the unique `id` and the error is passed to the broker.
-See [Drift and notes](#drift-and-notes).
+Action: `UserService.create(userId)` ([`providers/broker_provider.ts:83-86`](../providers/broker_provider.ts),
+[`app/services/user_service.ts:35-43`](../app/services/user_service.ts)). The operation is idempotent: if a row already
+exists (for example because `GET /me` created it first), `create` returns the existing user without inserting.
 
 ### `auth.user.deleted` (stream `auth.events`)
 
@@ -119,15 +119,15 @@ Deletes the user's local profile and all lesson data.
 | `payload.userId` | string (UUID) | Yes. The handler returns early if it is missing. |
 
 Action: both of the following run in parallel with `Promise.allSettled`
-([`providers/broker_provider.ts:35-38`](../providers/broker_provider.ts)):
+([`providers/broker_provider.ts:39-42`](../providers/broker_provider.ts)):
 
-- `UserService.delete(userId)` ([`app/services/user_service.ts:113-116`](../app/services/user_service.ts)).
-- `LessonService.deleteAllLessonData(userId)` ([`app/services/lesson_service.ts:58-63`](../app/services/lesson_service.ts)).
+- `UserService.delete(userId)` ([`app/services/user_service.ts:133-136`](../app/services/user_service.ts)).
+- `LessonService.deleteAllLessonData(userId)` ([`app/services/lesson_service.ts:71-76`](../app/services/lesson_service.ts)).
 
 **Failure handling:** if either promise rejects, the handler throws
 `MsgCriticalError("Failed to fully process user deletion for <userId>: <reasons>")`
-([`providers/broker_provider.ts:44-47`](../providers/broker_provider.ts)). The `MsgCriticalError` class is
-imported from `@yosone/broker` ([`providers/broker_provider.ts:4`](../providers/broker_provider.ts)).
+([`providers/broker_provider.ts:48-51`](../providers/broker_provider.ts)). The `MsgCriticalError` class is
+imported from `@yosone/broker` ([`providers/broker_provider.ts:5`](../providers/broker_provider.ts)).
 Because both calls run regardless, a failure in one does not stop the other.
 
 ### `lesson.started` (stream `lesson.events`)
@@ -139,8 +139,8 @@ Starts an ongoing lesson for the user.
 | `payload.userId` | string (UUID) | Yes. The handler returns early if it is missing. |
 | `payload.lessonId` | string (UUID) | Yes. The handler returns early if it is missing. |
 
-Action: `LessonService.startLesson(userId, lessonId)` ([`providers/broker_provider.ts:50-54`](../providers/broker_provider.ts),
-[`app/services/lesson_service.ts:18-23`](../app/services/lesson_service.ts)).
+Action: `LessonService.startLesson(userId, lessonId)` ([`providers/broker_provider.ts:54-58`](../providers/broker_provider.ts),
+[`app/services/lesson_service.ts:20-25`](../app/services/lesson_service.ts)).
 
 **Drift:** the Lesson Service's own documentation describes `lesson.started` as a one-time broker
 boot message with payload `{ "status": "Ok" }` and no `userId` or `lessonId`
@@ -150,16 +150,30 @@ relying on this path.
 
 ### `exam.paper.submitted` (stream `exam.events`)
 
-Completes a lesson for the user. It reuses the same handler as the lesson-completion path.
+Records exam activity for the user's daily streak, completes the related lesson when one is linked,
+and publishes `user.data.updated`. Payload interface: `ExamPaperSubmittedEvent`
+([`app/constants/events.ts:24-34`](../app/constants/events.ts)).
 
 | Field read | Type | Required |
 |------------|------|----------|
-| `payload.userId` | string (UUID) | Yes. The handler returns early if it is missing. |
-| `payload.lessonId` | string (UUID) | Yes. The handler returns early if it is missing. |
+| `payload.studentId` | string (UUID) | Yes. The handler returns early if it is missing. |
+| `payload.examId` | string (UUID) | Yes when `lessonRelatedId` is set (stored as `exam_id`). |
+| `payload.lessonRelatedId` | string (UUID) \| null | Optional. When present, marks that lesson completed. |
+| `payload.scorePercent` | number | Yes when `lessonRelatedId` is set (stored as `score_percent`). |
+| `payload.completedAt` | string (ISO-8601) | Optional. Defaults to current UTC time if missing or invalid. |
 
-Action: `LessonService.completeLesson(userId, lessonId)` ([`providers/broker_provider.ts:56-60`](../providers/broker_provider.ts),
-[`app/services/lesson_service.ts:25-34`](../app/services/lesson_service.ts)). That call deletes the
-matching `lesson_ongoings` row and creates a `lesson_completeds` row inside one transaction.
+Action ([`providers/broker_provider.ts:60-75`](../providers/broker_provider.ts)):
+
+1. Ensures the local user row exists via `UserService.findEnsuredById(studentId)`.
+2. Runs a single database transaction:
+   - If `lessonRelatedId` is non-null, calls
+     `LessonService.completeLesson(studentId, lessonRelatedId, examId, scorePercent, trx)`
+     ([`app/services/lesson_service.ts:27-47`](../app/services/lesson_service.ts)), which deletes any
+     matching `lesson_ongoings` row and upserts (`updateOrCreate`) the `lesson_completeds` row.
+   - Calls `StreakService.recordActivity(studentId, at, trx)`
+     ([`app/services/streak_service.ts:34-62`](../app/services/streak_service.ts)), which locks the user
+     row (`FOR UPDATE`) and updates `current_streak`, `longest_streak` and `last_exam_date` in UTC.
+3. Publishes `user.data.updated` via `UserService.publishUpdated(studentId)`.
 
 ---
 
@@ -168,10 +182,10 @@ matching `lesson_ongoings` row and creates a `lesson_completeds` row inside one 
 | Situation | Behaviour | Source |
 |-----------|-----------|--------|
 | Publish call | `brokerPublish(...)` is called without `await`. The `@yosone/broker` publisher queues the event in memory, retries up to 5 times with about 1 s delay (defaults), and then drops it when no failure handler is given. A Redis outage does not make `publish` throw. Queued events are lost if the process exits before they are sent. | [`app/constants/events.ts:19`](../app/constants/events.ts), `node_modules/@yosone/broker/dist/broker/publisher.js` |
-| `auth.user.deleted` partial failure | Both operations run. Any rejection is aggregated and rethrown as `MsgCriticalError`. | [`providers/broker_provider.ts:35-47`](../providers/broker_provider.ts) |
-| Missing required field | Handler returns without error. The event is consumed and nothing is written. | [`providers/broker_provider.ts:33`](../providers/broker_provider.ts), [`:52`](../providers/broker_provider.ts), [`:58`](../providers/broker_provider.ts) |
+| `auth.user.deleted` partial failure | Both operations run. Any rejection is aggregated and rethrown as `MsgCriticalError`. | [`providers/broker_provider.ts:39-51`](../providers/broker_provider.ts) |
+| Missing required field | Handler returns without error. The event is consumed and nothing is written. | [`providers/broker_provider.ts:37`](../providers/broker_provider.ts), [`:56`](../providers/broker_provider.ts), [`:62`](../providers/broker_provider.ts) |
 | Handler throws (other than `MsgCriticalError`) | Passed to the broker library. The library's retry and acknowledgement behaviour is not defined in this repository. | — |
-| Redis unreachable at boot | Not handled in this repository. `Broker.init` and `consume(...).start()` are not wrapped. | [`providers/broker_provider.ts:22-29`](../providers/broker_provider.ts) |
+| Redis unreachable at boot | Not handled in this repository. `Broker.init` and `consume(...).start()` are not wrapped. | [`providers/broker_provider.ts:26-33`](../providers/broker_provider.ts) |
 
 ---
 
@@ -179,11 +193,7 @@ matching `lesson_ongoings` row and creates a `lesson_completeds` row inside one 
 
 - **`lesson.started` payload mismatch.** Described in the [`lesson.started` section](#lessonstarted-stream-lessonevents).
   The Lesson Service docs and this consumer disagree on the payload.
-- **`auth.user.created` is not idempotent.** `UserService.create` does not check for an existing row. Because
-  `GET /me` creates the row lazily ([`app/services/user_service.ts:39-41`](../app/services/user_service.ts)),
-  the order of events and requests matters.
 - **`EventPublisher.publish` returns before the broker confirms.** The return value is the event object, not a
   delivery receipt. Delivery is not confirmed, and a dropped event leaves no trace in this service.
-- **Stray debug output.** `uploadAvatar` calls `console.log(e)` on failure ([`app/services/user_service.ts:151-153`](../app/services/user_service.ts)).
 - **Redis URL default.** The compose file does not set `REDIS_URL`. The default `redis://redis:6379` is used
   unless the variable is provided. See [`configuration.md`](configuration.md).

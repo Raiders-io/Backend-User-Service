@@ -8,8 +8,8 @@ are not stored in this repository (see [`.env`](#env-file-and-secrets)).
 
 ## Environment variables
 
-The validated schema is in [`start/env.ts:14-51`](../start/env.ts). Eighteen variables are used by the
-service. Fifteen are declared in the schema. Three are read outside the schema and are flagged in the
+The validated schema is in [`start/env.ts:14-52`](../start/env.ts). Eighteen variables are used by the
+service. Sixteen are declared in the schema. Two are read outside the schema and are flagged in the
 drift section below.
 
 ### Declared in `start/env.ts`
@@ -29,18 +29,18 @@ drift section below.
 | `DB_PASSWORD` | secret | **Yes** | Database connection | [`start/env.ts:32`](../start/env.ts) |
 | `DB_DATABASE` | string | No | Database connection | [`start/env.ts:33`](../start/env.ts) |
 | `AUTH_SERVICE_URL` | URL | No | Token verification ([`integrations.md`](integrations.md#auth-service)) | [`start/env.ts:36`](../start/env.ts) |
-| `DRIVE_DISK` | `fs` | No | Asset storage disk ([`config/drive.ts:6`](../config/drive.ts)) | [`start/env.ts:43`](../start/env.ts) |
-| `LIMITER_STORE` | `database` \| `memory` | No | Rate-limit store ([`config/limiter.ts`](../config/limiter.ts)) | [`start/env.ts:50`](../start/env.ts) |
+| `LESSON_SERVICE_URL` | URL | No | Lesson verification ([`integrations.md`](integrations.md#lesson-service)) | [`start/env.ts:37`](../start/env.ts) |
+| `DRIVE_DISK` | `fs` | No | Asset storage disk ([`config/drive.ts:6`](../config/drive.ts)) | [`start/env.ts:44`](../start/env.ts) |
+| `LIMITER_STORE` | `database` \| `memory` | No | Rate-limit store ([`config/limiter.ts`](../config/limiter.ts)) | [`start/env.ts:51`](../start/env.ts) |
 
 ### Read outside the schema
 
-These are read at runtime but **not declared** in `start/env.ts`, so the schema does not validate them.
+These are read at runtime (or present in `.env`) but **not declared** in `start/env.ts`, so the schema does not validate them.
 
 | Variable | Read by | Default | Source |
 |----------|---------|---------|--------|
 | `DB_CONNECTION` | Not read. The connection is hard-coded to `pg`. | — | [`config/database.ts:9`](../config/database.ts) |
-| `LESSON_SERVICE_URL` | Lesson verification middleware, via `env.get` | None. The URL becomes `undefined/...` if unset. | [`app/middleware/verify_lesson_middleware.ts:24`](../app/middleware/verify_lesson_middleware.ts) |
-| `REDIS_URL` | Broker setup, via `process.env` | `redis://redis:6379` | [`providers/broker_provider.ts:26`](../providers/broker_provider.ts) |
+| `REDIS_URL` | Broker setup, via `process.env` | `redis://redis:6379` | [`providers/broker_provider.ts:30`](../providers/broker_provider.ts) |
 
 ### Present in `.env.example` and `start.sh` only
 
@@ -100,34 +100,34 @@ Compose file: [`docker-compose.yml`](../docker-compose.yml). Two services run on
 
 | Service | Image / build | Container | Ports | Networks | Volumes | Source |
 |---------|---------------|-----------|-------|----------|---------|--------|
-| `user-api` | Built from `Dockerfile`, target `production` | `user-api` | `3333:3333` | `api-network`, `monitoring-network`, `user-backend` | `user-storage:/app/storage` | [`docker-compose.yml:2-35`](../docker-compose.yml) |
-| `postgres` | `postgres:18.4-alpine3.23` | `user-db` | Not published (commented out) | `user-backend` | `user-db-data:/var/lib/postgresql/18/docker` | [`docker-compose.yml:37-55`](../docker-compose.yml) |
+| `user-api` | Built from `Dockerfile`, target `production` | `user-api` | `3333:3333` | `api-network`, `monitoring-network`, `user-backend` | `user-storage:/app/storage` | [`docker-compose.yml:2-36`](../docker-compose.yml) |
+| `postgres` | `postgres:18.4-alpine3.23` | `user-db` | Not published (commented out) | `user-backend` | `user-db-data:/var/lib/postgresql/18/docker` | [`docker-compose.yml:38-56`](../docker-compose.yml) |
 
 `user-api` waits for `postgres` to pass its health check (`pg_isready`) before starting
-([`docker-compose.yml:24-26`](../docker-compose.yml), [`docker-compose.yml:50-54`](../docker-compose.yml)).
+([`docker-compose.yml:25-27`](../docker-compose.yml), [`docker-compose.yml:51-55`](../docker-compose.yml)).
 
 ### Networks
 
 | Network | Type | Source |
 |---------|------|--------|
-| `user-backend` | Bridge, `internal: true` (no external access). Database traffic stays here. | [`docker-compose.yml:57-60`](../docker-compose.yml) |
-| `api-network` | External, must exist before `up` | [`docker-compose.yml:61-62`](../docker-compose.yml) |
-| `monitoring-network` | External, must exist before `up` | [`docker-compose.yml:63-64`](../docker-compose.yml) |
+| `user-backend` | Bridge, `internal: true` (no external access). Database traffic stays here. | [`docker-compose.yml:58-61`](../docker-compose.yml) |
+| `api-network` | External, must exist before `up` | [`docker-compose.yml:62-63`](../docker-compose.yml) |
+| `monitoring-network` | External, must exist before `up` | [`docker-compose.yml:64-65`](../docker-compose.yml) |
 
 ### Volumes
 
 | Volume | Mounted at | Source |
 |--------|------------|--------|
-| `user-db-data` | PostgreSQL data directory | [`docker-compose.yml:49`](../docker-compose.yml), [`docker-compose.yml:67`](../docker-compose.yml) |
-| `user-storage` | `/app/storage` (avatars and backgrounds) | [`docker-compose.yml:34`](../docker-compose.yml), [`docker-compose.yml:68`](../docker-compose.yml) |
+| `user-db-data` | PostgreSQL data directory | [`docker-compose.yml:50`](../docker-compose.yml), [`docker-compose.yml:68`](../docker-compose.yml) |
+| `user-storage` | `/app/storage` (avatars and backgrounds) | [`docker-compose.yml:35`](../docker-compose.yml), [`docker-compose.yml:69`](../docker-compose.yml) |
 
 ### Environment passed into the `user-api` container
 
-The container gets the variables listed explicitly in [`docker-compose.yml:9-22`](../docker-compose.yml). Values are
+The container gets the variables listed explicitly in [`docker-compose.yml:9-23`](../docker-compose.yml). Values are
 interpolated from the host's `.env` for Compose. The `.env` file itself is **not** passed in (there is no `env_file`),
 so only the listed names reach the container. Required names use `${VAR:?}` and fail fast if missing.
 
-Not passed: `LESSON_SERVICE_URL`, `REDIS_URL`, `DB_CONNECTION`, `TZ`. See [Drift and notes](#drift-and-notes).
+Not passed: `REDIS_URL`, `DB_CONNECTION`, `TZ`. See [Drift and notes](#drift-and-notes).
 
 ### Dockerfile
 
@@ -265,7 +265,7 @@ choose custom values.
 | Database connection refused or auth failure | `DB_*` values in `.env` do not match the `postgres` container. PostgreSQL reads `POSTGRES_PASSWORD` only when the data volume is first created. | Run `make down-v` to discard the volume (this deletes data), then `make up`. Or restore the original password in `.env`. |
 | `postgres` never becomes healthy | Health check failing | `docker compose logs postgres`. Check `DB_USER` and `DB_DATABASE`. |
 | Every `/me` request returns `401 Invalid token` | Auth Service unreachable or returns an unexpected body ([`integrations.md`](integrations.md#auth-service)) | Check `AUTH_SERVICE_URL` and that the Auth Service is on a shared network. |
-| Lesson subscribe or unsubscribe returns `503` | `LESSON_SERVICE_URL` not set in the container, or the Lesson Service is down ([`integrations.md`](integrations.md#lesson-service)) | Check the compose environment (see drift below). Check the lesson service is reachable on its network. |
+| Lesson subscribe or unsubscribe returns `503` | `LESSON_SERVICE_URL` misconfigured or the Lesson Service is down ([`integrations.md`](integrations.md#lesson-service)) | Check `LESSON_SERVICE_URL` in `.env` and confirm the Lesson Service is reachable on its network. |
 | Events not arriving or not published | Redis unreachable. The publisher retries 5 times and then drops the event. | Check `REDIS_URL` and the Redis container. See [`events.md`](events.md#failure-handling). |
 | Avatar or background returns `404` after an update | Save failed after the old file was removed ([`api.md`](api.md#drift-and-notes)) | Re-upload the asset. |
 | Need to regenerate `.env` | Values changed or the file is corrupted | `make env-force` writes a new `.env`. Then run `make up`. Note that existing database volumes keep their original password. |
@@ -276,10 +276,9 @@ choose custom values.
 
 - **`DB_CONNECTION` is unused.** It appears in `.env`, `.env.example` and `start.sh`, but `config/database.ts:9`
   hard-codes `pg`. Not declared in `start/env.ts`.
-- **`LESSON_SERVICE_URL` and `REDIS_URL` are not declared in `start/env.ts`.** The schema does not validate them.
-- **`LESSON_SERVICE_URL` and `REDIS_URL` are not passed into the container.** `docker-compose.yml:9-22` lists
-  the variables explicitly and has no `env_file`. Inside the container, `LESSON_SERVICE_URL` is undefined, so
-  subscribe and unsubscribe always return `503`. `REDIS_URL` falls back to `redis://redis:6379`. The compose
+- **`REDIS_URL` is not declared in `start/env.ts`.** The schema does not validate it.
+- **`REDIS_URL` is not passed into the container.** `docker-compose.yml:9-23` lists the variables explicitly
+  and has no `env_file`. Inside the container, `REDIS_URL` falls back to `redis://redis:6379`. The compose
   file does not define a `redis` service, so the broker only works if the surrounding stack provides one.
 - **`.env.example` is stale.** It lacks `LESSON_SERVICE_URL`, `REDIS_URL` and `DB_CONNECTION`. It also includes `TZ` and a
   commented `CORS_ORIGIN`, which nothing in this repository reads. `start.sh` generates a different set of defaults
@@ -291,7 +290,7 @@ choose custom values.
 - **Makefile `stop` target missing.** `.PHONY` lists it, but no rule exists ([`Makefile:62`](../Makefile)).
 - **Makefile `network` vs compose.** The Makefile creates `api-network` and `monitoring-network` with `--internal`.
   Compose declares both as `external: true`, so they must exist before `up`.
-- **Postgres port.** The host port is commented out with a `TODO` ([`docker-compose.yml:44-45`](../docker-compose.yml)).
+- **Postgres port.** The host port is commented out with a `TODO` ([`docker-compose.yml:45-46`](../docker-compose.yml)).
   The database is reachable only on `user-backend`.
 - **Dev target not wired.** The Dockerfile defines a `dev` stage ([`Dockerfile:15-20`](../Dockerfile)), but the compose
   file builds only `production` ([`docker-compose.yml:5`](../docker-compose.yml)).
