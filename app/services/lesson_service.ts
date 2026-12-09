@@ -1,4 +1,5 @@
 import LessonCompleted from '#models/lesson_completion'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import LessonOngoing from '#models/lesson_ongoing'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
@@ -23,9 +24,15 @@ class LessonService {
     })
   }
 
-  async completeLesson(userId: string, lessonId: string, examId: string, scorePercent: number) {
-    return db.transaction(async (trx) => {
-      await LessonOngoing.query({ client: trx })
+  async completeLesson(
+    userId: string,
+    lessonId: string,
+    examId: string,
+    scorePercent: number,
+    trx?: TransactionClientContract
+  ) {
+    const run = async (client: TransactionClientContract) => {
+      await LessonOngoing.query({ client })
         .where('user_id', userId)
         .where('lesson_id', lessonId)
         .delete()
@@ -33,9 +40,10 @@ class LessonService {
       return LessonCompleted.updateOrCreate(
         { userId, lessonId },
         { examId, scorePercent, completedAt: DateTime.utc() },
-        { client: trx }
+        { client }
       )
-    })
+    }
+    return trx ? run(trx) : db.transaction(run)
   }
 
   async lessonsCompleted(userId: string, page: number, limit: number) {

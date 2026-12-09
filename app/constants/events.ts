@@ -1,4 +1,4 @@
-import { type ApiEvent, publish as brokerPublish } from '@yosone/broker'
+import { publish as brokerPublish } from '@yosone/broker'
 import type { PublicUser } from './user_constants.ts'
 
 export const SERVICE: string = 'user'

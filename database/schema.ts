@@ -23,14 +23,18 @@ export class FriendshipSchema extends BaseModel {
 }
 
 export class LessonCompletedSchema extends BaseModel {
-  static $columns = ['completedAt', 'id', 'lessonId', 'userId'] as const
+  static $columns = ['completedAt', 'examId', 'id', 'lessonId', 'scorePercent', 'userId'] as const
   $columns = LessonCompletedSchema.$columns
   @column.dateTime()
   declare completedAt: DateTime
+  @column()
+  declare examId: string
   @column({ isPrimary: true })
   declare id: number
   @column()
   declare lessonId: string
+  @column()
+  declare scorePercent: number
   @column()
   declare userId: string
 }
@@ -60,22 +64,7 @@ export class RateLimitSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = [
-    'avatarUpdatedAt',
-    'avatarUrl',
-    'backgroundUpdatedAt',
-    'backgroundUrl',
-    'bio',
-    'createdAt',
-    'currentStreak',
-    'firstname',
-    'id',
-    'lastActivityDate',
-    'lastname',
-    'longestStreak',
-    'updatedAt',
-    'username',
-  ] as const
+  static $columns = ['avatarUpdatedAt', 'avatarUrl', 'backgroundUpdatedAt', 'backgroundUrl', 'bio', 'createdAt', 'currentStreak', 'firstname', 'id', 'lastExamDate', 'lastname', 'longestStreak', 'updatedAt', 'username'] as const
   $columns = UserSchema.$columns
   @column.dateTime()
   declare avatarUpdatedAt: DateTime | null
@@ -96,7 +85,7 @@ export class UserSchema extends BaseModel {
   @column({ isPrimary: true })
   declare id: string
   @column.date()
-  declare lastActivityDate: DateTime | null
+  declare lastExamDate: DateTime | null
   @column()
   declare lastname: string | null
   @column()

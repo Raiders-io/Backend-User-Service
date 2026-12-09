@@ -1,8 +1,11 @@
-import { ExamPaperSubmittedEvent } from '#constants/events'
+import type { ExamPaperSubmittedEvent } from '#constants/events'
 import LessonService from '#services/lesson_service'
 import UserService from '#services/user_service'
 import type { ApplicationService } from '@adonisjs/core/types'
 import { type ApiEvent, Broker, consume, MsgCriticalError } from '@yosone/broker'
+import StreakService from '#services/streak_service'
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
 
 export default class BrokerProvider {
   constructor(protected app: ApplicationService) {}
@@ -54,9 +57,21 @@ export default class BrokerProvider {
     await LessonService.startLesson(userId, lessonId)
   }
 
-  async handleLessonCompleted(event: ExamPaperSubmittedEvent) {
-    if (!event.studentId || !event.lessonRelatedId) return
-    await LessonService.completeLesson(event.studentId, event.lessonRelatedId, event.examId, event.scorePercent)
+  async handleLessonCompleted(event: ApiEvent<ExamPaperSubmittedEvent>) {
+    const { studentId, lessonRelatedId, examId, scorePercent, completedAt } = event.payload
+    if (!studentId) return
+
+    await UserService.findEnsuredById(studentId)
+    const at = completedAt ? DateTime.fromISO(completedAt) : DateTime.utc()
+
+    await db.transaction(async (trx) => {
+      if (lessonRelatedId) {
+        await LessonService.completeLesson(studentId, lessonRelatedId, examId, scorePercent, trx)
+      }
+      await StreakService.recordActivity(studentId, at, trx)
+    })
+
+    await UserService.publishUpdated(studentId)
   }
 
   /**

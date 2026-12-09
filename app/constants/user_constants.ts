@@ -37,7 +37,12 @@ export type PublicUser = Pick<
   friendsCount: number
 }
 
-export type Me = PublicUser & Pick<User, 'lastActivityDate'>
+export const STREAK_TIMEZONE = 'UTC'
+
+export type Me = PublicUser &
+  Pick<User, 'lastExamDate'> & {
+    streakDoneToday: boolean
+  }
 
 export const USER_SORT_COLUMNS: Record<SortType, string> = {
   [SortType.TITLE]: 'users.username',

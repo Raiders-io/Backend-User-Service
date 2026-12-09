@@ -21,6 +21,7 @@ import {
 } from '#exceptions/assets_exception'
 import { DateTime } from 'luxon'
 import type { SortType, SortOrder } from '#constants/global_constants'
+import StreakService from '#services/streak_service'
 
 type UpdateUserPayload = Infer<typeof updateUserValidator>
 type AvatarFile = NonNullable<UpdateUserPayload['avatar']>
@@ -205,7 +206,7 @@ export class UserService {
       firstname: user.firstname,
       lastname: user.lastname,
       bio: user.bio,
-      currentStreak: user.currentStreak,
+      currentStreak: StreakService.getCurrentStreak(user),
       longestStreak: user.longestStreak,
       lessonsCompletedCount: user.lessonsCompletedCount,
       friendsCount: user.friendsCount,
@@ -215,7 +216,15 @@ export class UserService {
   }
 
   private toMe(user: User): Me {
-    return { ...this.toPublic(user), lastActivityDate: user.lastActivityDate }
+    return {
+      ...this.toPublic(user),
+      lastExamDate: user.lastExamDate,
+      streakDoneToday: StreakService.isDoneToday(user),
+    }
+  }
+  async publishUpdated(id: string) {
+    const user = await this.queryById(id)
+    if (user) await eventPublisher.publish('data.updated', { user: this.toPublic(user) })
   }
 }
 

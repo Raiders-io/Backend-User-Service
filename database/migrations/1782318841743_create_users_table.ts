@@ -19,7 +19,7 @@ export default class extends BaseSchema {
 
       table.integer('current_streak').notNullable().defaultTo(0)
       table.integer('longest_streak').notNullable().defaultTo(0)
-      table.date('last_activity_date').nullable()
+      table.date('last_exam_date').nullable()
     })
   }
 
